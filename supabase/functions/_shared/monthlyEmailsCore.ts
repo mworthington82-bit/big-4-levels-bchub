@@ -37,9 +37,9 @@ const CLOSING = [
 ];
 
 export function focusLine(focus: EmailFocus | null) {
-  if (!focus) return "Every module can be done online, at a time that suits you, so you can work through them at your own pace.";
+  if (!focus) return "Every module can be done online, at a time that suits you, so you can work through them at your own pace. Webinar dates are always advertised in advance on the Go Digital Teams channel, and sessions are recorded.";
   const book = focus.booking_link ? `<a href="${escapeHtml(focus.booking_link)}">Book through the platform</a>` : "Book through the platform";
-  return `This month's focus is ${escapeHtml(focus.topic)}. Webinars run on ${escapeHtml(focus.dates_text)}, and attending counts towards your modules. ${book}.`;
+  return `This month's focus is ${escapeHtml(focus.topic)}. Webinars run on ${escapeHtml(focus.dates_text)}, and attending counts towards your modules. ${book}. Sessions are recorded, and new dates are always advertised in advance on the Go Digital Teams channel.`;
 }
 
 export function buildEmailRows(input: {

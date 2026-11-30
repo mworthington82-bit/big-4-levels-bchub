@@ -39,6 +39,10 @@ test("edge function path produces identical rows to admin path", () => {
     completions: [{ staff_email: "b@bradfordcollege.ac.uk", module_id: "canva_explorer", quiz_passed: false, completed_via: "in_person" }],
     shares: [], events: [], modules, focus: { month: "December 2026", topic: "Edpuzzle", dates_text: "Tue 1 Dec", booking_link: "https://x" }, now: Date.parse("2026-11-22") };
   const a = buildEmailRows(input); expect(a.length).toBe(3); expect(coreBuild(input)).toEqual(a);
-  expect(a[1].BodyHtml).toContain('This month\'s focus is Edpuzzle. Webinars run on Tue 1 Dec, and attending counts towards your modules. <a href="https://x">Book through the platform</a>.');
-  expect(focusLine({ ...input.focus, booking_link: null })).toBe("This month's focus is Edpuzzle. Webinars run on Tue 1 Dec, and attending counts towards your modules. Book through the platform.");
+  expect(a[1].BodyHtml).toContain('This month\'s focus is Edpuzzle. Webinars run on Tue 1 Dec, and attending counts towards your modules. <a href="https://x">Book through the platform</a>. Sessions are recorded, and new dates are always advertised in advance on the Go Digital Teams channel.');
+  expect(focusLine({ ...input.focus, booking_link: null })).toBe("This month's focus is Edpuzzle. Webinars run on Tue 1 Dec, and attending counts towards your modules. Book through the platform. Sessions are recorded, and new dates are always advertised in advance on the Go Digital Teams channel.");
+  expect(focusLine(null)).toBe("Every module can be done online, at a time that suits you, so you can work through them at your own pace. Webinar dates are always advertised in advance on the Go Digital Teams channel, and sessions are recorded.");
+  const noFocus = { ...input, focus: null };
+  expect(coreBuild(noFocus)).toEqual(buildEmailRows(noFocus));
+  expect(buildEmailRows(noFocus)[1].BodyHtml).toContain(focusLine(null));
 });
