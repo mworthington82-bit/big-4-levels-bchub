@@ -39,7 +39,7 @@ const CLOSING = [
 export function focusLine(focus: EmailFocus | null) {
   if (!focus) return "Every module can be done online, at a time that suits you, so you can work through them at your own pace.";
   const book = focus.booking_link ? `<a href="${escapeHtml(focus.booking_link)}">Book through the platform</a>` : "Book through the platform";
-  return `This month's focus is ${escapeHtml(focus.topic)}. The webinar runs on ${escapeHtml(focus.dates_text)}, and attending counts towards your modules. ${book}.`;
+  return `This month's focus is ${escapeHtml(focus.topic)}. Webinars run on ${escapeHtml(focus.dates_text)}, and attending counts towards your modules. ${book}.`;
 }
 
 export function buildEmailRows(input: {

@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import ExcelJS from "exceljs";
-import { buildEmailRows, emailsWorkbook, formatMinutes } from "./monthlyEmails";
+import { buildEmailRows, emailsWorkbook, formatMinutes, focusLine } from "./monthlyEmails";
 const modules = ["teams","forms","canva","edpuzzle","copilot"].flatMap((t) => [
   { module_id: `${t}_explorer`, estimated_minutes: 20, email_benefit: `${t} benefit` },
   { module_id: `${t}_practitioner`, estimated_minutes: 30, email_benefit: `${t} p benefit` }]).concat([{ module_id: "immersive_practitioner", estimated_minutes: 30, email_benefit: "imm" }]);
@@ -39,4 +39,6 @@ test("edge function path produces identical rows to admin path", () => {
     completions: [{ staff_email: "b@bradfordcollege.ac.uk", module_id: "canva_explorer", quiz_passed: false, completed_via: "in_person" }],
     shares: [], events: [], modules, focus: { month: "December 2026", topic: "Edpuzzle", dates_text: "Tue 1 Dec", booking_link: "https://x" }, now: Date.parse("2026-11-22") };
   const a = buildEmailRows(input); expect(a.length).toBe(3); expect(coreBuild(input)).toEqual(a);
+  expect(a[1].BodyHtml).toContain('This month\'s focus is Edpuzzle. Webinars run on Tue 1 Dec, and attending counts towards your modules. <a href="https://x">Book through the platform</a>.');
+  expect(focusLine({ ...input.focus, booking_link: null })).toBe("This month's focus is Edpuzzle. Webinars run on Tue 1 Dec, and attending counts towards your modules. Book through the platform.");
 });
