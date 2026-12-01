@@ -18,16 +18,23 @@ test("never logged in gets welcome, x=0 drops covered clause, name escaped", () 
 test("priority: check_waiting, one_away, modules_to_go, level_finished, leader", () => {
   const cw = run([st()], { completions: [{ staff_email: "a@bradfordcollege.ac.uk", module_id: "canva_explorer", quiz_passed: false, completed_via: "in_person" }] })[0];
   expect(cw.EmailType).toBe("monthly:check_waiting");
+  expect(cw.BodyHtml).toContain('Thank you for attending the Canva session.');
   expect(cw.BodyHtml).toContain('the knowledge check takes about 5 minutes, signs the module off and adds the Canva tag to your <a href="https://bradfordthreadworks.online/">Bradford ThreadWorks profile</a>. That puts you at');
+  expect(cw.BodyHtml).toContain('<p>Every module you complete adds a new tag to your Bradford ThreadWorks collection, and every level you move up adds a level tag and a Big 4 pin badge.</p>');
+  expect(cw.BodyHtml).not.toContain(BADGE_LINE);
+  expect(cw.BodyHtml.split('href="https://bradfordthreadworks.online/"').length - 1).toBe(1);
   const r = run([st({ teams_explorer_evidenced: true, forms_explorer_evidenced: true, canva_explorer_evidenced: true, edpuzzle_explorer_evidenced: true })])[0];
   expect(r.EmailType).toBe("monthly:one_away"); expect(r.Subject).toBe("Your Big 4 next step: Microsoft Copilot");
+  expect(r.BodyHtml).toContain(BADGE_LINE);
   expect(run([st()])[0].EmailType).toBe("monthly:modules_to_go");
   expect(run([st()])[0].BodyHtml).toContain(BADGE_LINE);
   expect(run([st({ practitioner_unlocked: true })], { events: [{ staff_email: "a@bradfordcollege.ac.uk", event: "explorer_complete", occurred_at: "2026-11-10" }] })[0].Subject).toBe("You've completed Big 4 Explorer");
+  expect(run([st({ practitioner_unlocked: true })], { events: [{ staff_email: "a@bradfordcollege.ac.uk", event: "explorer_complete", occurred_at: "2026-11-10" }] })[0].BodyHtml).toContain(BADGE_LINE);
   const all = ["teams","forms","canva","edpuzzle","copilot","immersive"].map((tool) => ({ staff_email: "a@bradfordcollege.ac.uk", tool, approved: true }));
   const lc = run([st({ leader_unlocked: true })], { shares: all })[0];
   expect(lc.EmailType).toBe("monthly:leader_complete"); expect(lc.BodyHtml).not.toContain("pin badge"); expect(lc.BodyHtml).not.toContain(BADGE_LINE);
   expect(run([st({ leader_unlocked: true })], { shares: all.slice(0, 2) })[0].BodyHtml).toContain("next tool to share on Padlet is Canva");
+  expect(run([st({ leader_unlocked: true })], { shares: all.slice(0, 2) })[0].BodyHtml).toContain(BADGE_LINE);
 });
 test("workbook has a table named Emails", async () => {
   const wb = new ExcelJS.Workbook(); await wb.xlsx.load(await emailsWorkbook(run([st()])));
