@@ -109,6 +109,10 @@ const Training = () => {
   }, []);
 
   const [activityConfirmed, setActivityConfirmed] = useState(false);
+  // Canva Explorer training is on Canva Design School, which cannot report completion:
+  // staff must open the link before they can tick the completion box.
+  const [canvaLinkOpened, setCanvaLinkOpened] = useState(false);
+  const needsCanvaLinkFirst = selectedTool === 'canva' && selectedLevel === 'explorer' && !canvaLinkOpened;
 
   // If admin recorded the learner's attendance for this tool+level session,
   // auto-confirm the pre-quiz required activity so they don't have to tick it.
@@ -1162,7 +1166,7 @@ const Training = () => {
                 }
                     {selectedTool === 'canva' && selectedLevel === 'explorer' &&
                 <Button asChild className="flex-1 text-white" style={{ backgroundColor: currentBrandColor }}>
-                        <a href="https://www.canva.com/design-school/courses/transform-your-classroom-with-canva-code" target="_blank" rel="noopener noreferrer">
+                        <a href="https://www.canva.com/design-school/lessons/creative-learning-with-canva-code/" target="_blank" rel="noopener noreferrer" onClick={() => setCanvaLinkOpened(true)}>
                           Canva Training <ArrowRight className="ml-2 h-4 w-4" />
                         </a>
                       </Button>
@@ -1199,7 +1203,7 @@ const Training = () => {
                         ? 'border-green-500 bg-green-50 dark:bg-green-950/20' 
                         : 'border-border bg-muted/30 hover:border-muted-foreground/50'
                     }`}
-                    onClick={() => setActivityConfirmed(!activityConfirmed)}
+                    onClick={() => { if (!needsCanvaLinkFirst || activityConfirmed) setActivityConfirmed(!activityConfirmed); }}
                   >
                     <div className="flex items-center gap-3">
                       <div className={`h-6 w-6 rounded-md border-2 flex items-center justify-center flex-shrink-0 transition-colors ${
@@ -1213,7 +1217,11 @@ const Training = () => {
                     </div>
                     {!activityConfirmed && (
                       <p className="text-xs text-muted-foreground mt-2 ml-9">
-                        Please confirm you've completed the required Edpuzzle activities above before continuing.
+                        {selectedTool === 'canva' && selectedLevel === 'explorer'
+                          ? (needsCanvaLinkFirst
+                            ? 'Open the Canva Training link above first, complete the lesson on Canva, then come back and tick this box.'
+                            : 'Tick this box once you have completed the Canva lesson. You will then move on to your reflection and knowledge check.')
+                          : "Please confirm you've completed the required Edpuzzle activities above before continuing."}
                       </p>
                     )}
                   </div>
