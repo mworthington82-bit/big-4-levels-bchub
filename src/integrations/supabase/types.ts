@@ -1780,6 +1780,14 @@ export type Database = {
         Args: { _email: string; _module_id: string }
         Returns: boolean
       }
+      my_big4_tags: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          awarded_on: string
+          sent_at: string
+          tag_id: string
+        }[]
+      }
       progression_core: { Args: { _email: string }; Returns: Json }
       recalc_progression: { Args: Record<PropertyKey, never>; Returns: Json }
       record_attendance: {
