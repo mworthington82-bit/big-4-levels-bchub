@@ -3,6 +3,7 @@ import { IconCheck, IconArrowRight } from "@tabler/icons-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useBig4Status } from "@/hooks/useBig4Status";
 import { type Big4ModuleId } from "@/data/big4Checks";
+import { signOffPartIds } from "@/lib/journey";
 import KnowledgeCheck from "./KnowledgeCheck";
 import ReflectionForm from "./ReflectionForm";
 
@@ -18,16 +19,19 @@ const Big4SignOff = ({ moduleId, onBack }: Props) => {
   const [view, setView] = useState<"menu" | "quiz" | "reflection">("menu");
   const [justDone, setJustDone] = useState<{ quiz?: boolean; reflection?: boolean }>({});
 
+  const parts = signOffPartIds(moduleId);
+
   const loadProfile = async () => {
     const { data: s } = await supabase.auth.getSession();
     const email = s.session?.user.email?.toLowerCase() ?? "";
     const { data } = await supabase
       .from("staff_profiles")
-      .select(`name,${moduleId}_evidenced`)
+      .select(["name", ...parts.map((id) => `${id}_evidenced`)].join(","))
       .ilike("email", email)
       .maybeSingle();
     setMe({ name: ((data as any)?.name as string) || email, email });
-    setEvidenced(Boolean((data as any)?.[`${moduleId}_evidenced`]));
+    // MS Teams and MS Forms are one module: only "signed off" when both parts are.
+    setEvidenced(parts.every((id) => Boolean((data as any)?.[`${id}_evidenced`])));
   };
 
   useEffect(() => {

@@ -1,6 +1,7 @@
 // Shared helpers for the Big 4 knowledge check / reflection functions.
 // Never log request bodies, answers, reflection text, names or emails.
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { signOffPartIds } from "./journeyCore.ts";
 
 const ALLOWED_ORIGINS = ["https://big-4-levels-bchub.lovable.app", "https://bradfordbig4.online", "https://www.bradfordbig4.online"];
 
@@ -102,8 +103,11 @@ export async function signOffIfComplete(email: string, moduleId: string) {
   const signedOff = status.quizDone.includes(moduleId) && status.reflectionDone.includes(moduleId);
   if (signedOff) {
     const db = admin();
-    const { error: e1 } = await db.rpc("set_module_progress", { _email: email, _module_id: moduleId });
-    if (e1) throw new Error("progress_failed");
+    // MS Teams and MS Forms are one module: sign off both parts together.
+    for (const id of signOffPartIds(moduleId)) {
+      const { error: e1 } = await db.rpc("set_module_progress", { _email: email, _module_id: id });
+      if (e1) throw new Error("progress_failed");
+    }
     const { error: e2 } = await db.rpc("progression_core", { _email: email });
     if (e2) throw new Error("progress_failed");
   }

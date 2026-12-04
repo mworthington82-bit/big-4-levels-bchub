@@ -66,6 +66,16 @@ const TASKS: { tool: ModuleCardSpec["toolKey"]; parts: string[] }[] = [
   { tool: "copilot", parts: ["copilot"] },
 ];
 
+/**
+ * Every module_id signed off together with this one. MS Teams and MS Forms are
+ * one module with one knowledge check, so signing off either part signs off both.
+ */
+export const signOffPartIds = (moduleId: string): string[] => {
+  const [tool, suffix] = moduleId.split("_");
+  const task = TASKS.find((t) => t.parts.includes(tool));
+  return task && suffix ? task.parts.map((p) => `${p}_${suffix}`) : [moduleId];
+};
+
 export const normaliseLevel = (raw: string | null | undefined): LevelKey => {
   const v = (raw ?? "").toLowerCase();
   if (v === "practitioner") return "Practitioner";
