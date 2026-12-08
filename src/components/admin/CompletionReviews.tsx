@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { formatDateUK } from "@/lib/leaderHub";
+import { signOffPartIds } from "@/lib/journey";
 import { WeavingLoader } from "@/components/threadworks";
 
 /**
@@ -104,7 +105,6 @@ LDI team`;
       .from("module_completions")
       .select("staff_email, module_id, created_at, completed_via")
       .in("completed_via", ["quiz", "attendance_claim"])
-      .eq("quiz_passed", false)
       .order("created_at", { ascending: true });
     const grouped = group((data as Row[]) ?? []);
     setItems(grouped);
@@ -127,7 +127,9 @@ LDI team`;
     setBusy(item.key);
     setMessage(null);
     setEmailLink(null);
-    for (const id of item.ids) {
+    // MS Teams and MS Forms are one module: accepting signs off both parts together.
+    const ids = item.kind === "attended" ? item.ids : [...new Set(item.ids.flatMap(signOffPartIds))];
+    for (const id of ids) {
       // LDI register = content covered only (in_person), never a sign-off.
       const { error } = item.kind === "attended"
         ? await supabase.rpc("admin_record_attendance", { _emails: [item.email], _module_id: id })
@@ -148,14 +150,19 @@ LDI team`;
     setBusy(item.key);
     setMessage(null);
     setEmailLink(null);
-    const { error } = await supabase
+    // Rows holding an earlier pass are never removed.
+    const { data: removed, error } = await supabase
       .from("module_completions")
       .delete()
       .ilike("staff_email", item.email)
       .in("module_id", item.ids)
-      .eq("quiz_passed", false);
-    setMessage(error ? `Couldn't decline: ${error.message}` : `Declined: ${item.module} for ${staff[item.email]?.name ?? item.email}. They can submit again.`);
-    if (!error) draftEmail(item, false);
+      .eq("quiz_passed", false)
+      .select("module_id");
+    const kept = !error && !(removed ?? []).length;
+    setMessage(error ? `Couldn't decline: ${error.message}`
+      : kept ? `${item.module} for ${staff[item.email]?.name ?? item.email} holds an earlier pass, so it can't be declined here. Accept it, or leave it waiting.`
+      : `Declined: ${item.module} for ${staff[item.email]?.name ?? item.email}. They can submit again.`);
+    if (!error && !kept) draftEmail(item, false);
     setBusy(null);
     load();
   };

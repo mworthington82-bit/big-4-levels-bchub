@@ -76,6 +76,19 @@ export const signOffPartIds = (moduleId: string): string[] => {
   return task && suffix ? task.parts.map((p) => `${p}_${suffix}`) : [moduleId];
 };
 
+/**
+ * Modules whose knowledge check and reflection are both recorded but which are
+ * not yet ticked off on the profile (every part must be evidenced).
+ */
+export const modulesToSignOff = (
+  quizDone: string[],
+  reflectionDone: string[],
+  profile: Record<string, unknown> | null | undefined,
+): string[] =>
+  quizDone.filter(
+    (m) => reflectionDone.includes(m) && !signOffPartIds(m).every((id) => Boolean(profile?.[`${id}_evidenced`])),
+  );
+
 export const normaliseLevel = (raw: string | null | undefined): LevelKey => {
   const v = (raw ?? "").toLowerCase();
   if (v === "practitioner") return "Practitioner";

@@ -75,8 +75,9 @@ Deno.serve(async (req) => {
             .map((c) => ({ aspectNumber: c.aspectNumber, aspect: bank.aspects[c.aspectNumber - 1], rating: c.rating })),
         });
       }
-      const after = await signOffIfComplete(me.email, b.moduleId);
-      if (!after.signedOff) await markAwaiting(me.email, b.moduleId);
+      const after = await signOffIfComplete(me.email, b.moduleId, "reflection");
+      // Only queue for the Digital team when the knowledge check is recorded too.
+      if (!after.signedOff && after.quizDone.includes(b.moduleId)) await markAwaiting(me.email, b.moduleId);
       return json(req, { ok: true, signedOff: after.signedOff });
     } catch {
       console.error("[big4-submit-reflection] flow failed");

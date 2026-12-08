@@ -1,7 +1,7 @@
 // Shared helpers for the Big 4 knowledge check / reflection functions.
 // Never log request bodies, answers, reflection text, names or emails.
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { signOffPartIds } from "./journeyCore.ts";
+import { modulesToSignOff, signOffPartIds } from "./journeyCore.ts";
 
 const ALLOWED_ORIGINS = ["https://big-4-levels-bchub.lovable.app", "https://bradfordbig4.online", "https://www.bradfordbig4.online"];
 
@@ -97,21 +97,49 @@ export async function fetchStatus(email: string): Promise<{ quizDone: string[]; 
   return { quizDone: map(body?.quizzes), reflectionDone: map(body?.reflections) };
 }
 
-/** If both parts are recorded for this module, set progress and run level-up logic. */
-export async function signOffIfComplete(email: string, moduleId: string) {
-  const status = await fetchStatus(email);
-  const signedOff = status.quizDone.includes(moduleId) && status.reflectionDone.includes(moduleId);
-  if (signedOff) {
-    const db = admin();
+async function signOff(email: string, moduleIds: string[]) {
+  if (!moduleIds.length) return;
+  const db = admin();
+  for (const moduleId of moduleIds) {
     // MS Teams and MS Forms are one module: sign off both parts together.
     for (const id of signOffPartIds(moduleId)) {
       const { error: e1 } = await db.rpc("set_module_progress", { _email: email, _module_id: id });
       if (e1) throw new Error("progress_failed");
     }
-    const { error: e2 } = await db.rpc("progression_core", { _email: email });
-    if (e2) throw new Error("progress_failed");
   }
+  const { error: e2 } = await db.rpc("progression_core", { _email: email });
+  if (e2) throw new Error("progress_failed");
+}
+
+/**
+ * If both parts are recorded for this module, set progress and run level-up logic.
+ * `justSent` is the part this request has just posted successfully: the status
+ * list can lag a few seconds behind, so it counts as done without waiting for it.
+ */
+export async function signOffIfComplete(email: string, moduleId: string, justSent?: "quiz" | "reflection") {
+  const fetched = await fetchStatus(email);
+  const withJust = (list: string[], part: "quiz" | "reflection") =>
+    justSent === part && !list.includes(moduleId) ? [...list, moduleId] : list;
+  const status = {
+    quizDone: withJust(fetched.quizDone, "quiz"),
+    reflectionDone: withJust(fetched.reflectionDone, "reflection"),
+  };
+  const signedOff = status.quizDone.includes(moduleId) && status.reflectionDone.includes(moduleId);
+  if (signedOff) await signOff(email, [moduleId]);
   return { ...status, signedOff };
+}
+
+/**
+ * Catch-up: sign off any module whose knowledge check and reflection are both
+ * recorded but which never got ticked off (e.g. the status list lagged at the time).
+ */
+export async function signOffAnyComplete(email: string, status: { quizDone: string[]; reflectionDone: string[] }) {
+  const both = status.quizDone.filter((m) => status.reflectionDone.includes(m));
+  if (!both.length) return;
+  const cols = Array.from(new Set(both.flatMap(signOffPartIds))).map((id) => `${id}_evidenced`).join(",");
+  const { data, error } = await admin().from("staff_profiles").select(cols).ilike("email", email).maybeSingle();
+  if (error || !data) return;
+  await signOff(email, modulesToSignOff(status.quizDone, status.reflectionDone, data as unknown as Record<string, unknown>));
 }
 
 /** Both parts sent but not yet signed off: queue for the Digital team ("Awaiting sign-off"). */

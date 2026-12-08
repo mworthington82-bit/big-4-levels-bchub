@@ -38,7 +38,7 @@ Deno.serve(async (req) => {
           passedAt: new Date().toISOString(),
         });
       }
-      const after = await signOffIfComplete(me.email, moduleId);
+      const after = await signOffIfComplete(me.email, moduleId, "quiz");
       if (!after.signedOff && after.reflectionDone.includes(moduleId)) await markAwaiting(me.email, moduleId);
       return json(req, { passed: true, results, signedOff: after.signedOff });
     } catch {

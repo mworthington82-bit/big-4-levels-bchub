@@ -8,7 +8,7 @@ export function useReviewCount(refreshKey: number) {
     let live = true;
     (async () => {
       const [r, e, s, c] = await Promise.all([
-        supabase.from("module_completions").select("staff_email,module_id,completed_via").in("completed_via", ["quiz", "attendance_claim"]).eq("quiz_passed", false),
+        supabase.from("module_completions").select("staff_email,module_id,completed_via").in("completed_via", ["quiz", "attendance_claim"]),
         supabase.from("evidence_posts").select("id", { count: "exact", head: true }).eq("is_published", false),
         supabase.from("leader_shares").select("staff_email,tool,approved").eq("approved", true),
         supabase.from("leader_cards").select("staff_email"),
