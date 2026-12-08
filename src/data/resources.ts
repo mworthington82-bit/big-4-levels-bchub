@@ -330,6 +330,18 @@ export const resources: Resource[] = [
     level: 'practitioner',
     tags: ['edit an Edpuzzle', 'crop a video', 'add my voice to a video', 'edit questions in a video'],
   },
+  {
+    id: 'edpuzzle-5',
+    tool: 'edpuzzle',
+    title: 'Edpuzzle - Make Learning Visible at Every Level',
+    description: 'A one-page guide to why Edpuzzle matters in further education and how it helps you engage learners, check understanding and step in early',
+    type: 'pdf',
+    url: '/resources/Edpuzzle_Make_Learning_Visible_Infographic.pdf',
+    pdfUrl: '/resources/Edpuzzle_Make_Learning_Visible_Infographic.pdf',
+    function: 'Why use Edpuzzle',
+    level: 'all',
+    tags: ['why use Edpuzzle', 'Edpuzzle infographic', 'benefits of Edpuzzle', 'Edpuzzle overview for staff'],
+  },
 
   // Microsoft Copilot Resources
   {
