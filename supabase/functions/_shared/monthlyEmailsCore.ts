@@ -8,11 +8,14 @@ export const emailTypeCounts = (rows: { EmailType: string }[]) => { const m: Rec
 export interface EmailModule { module_id: string; estimated_minutes: number; email_benefit: string | null }
 export interface EmailFocus { month: string; topic: string; dates_text: string | null; booking_link: string | null; recordings_link?: string | null }
 export interface EmailCompletion { staff_email: string; module_id: string; quiz_passed: boolean | null; completed_via?: string | null }
-export interface EmailShare { staff_email: string; tool: string; approved: boolean }
+export interface EmailShare { staff_email: string; tool: string; approved: boolean; declared_at?: string | null }
+export interface EmailLeaderCard { staff_email: string; created_at?: string | null }
 export interface EmailEvent { staff_email: string; event: string; occurred_at: string }
 export interface EmailRow { Email: string; FirstName: string; EmailType: string; Subject: string; BodyHtml: string }
 export const EMAIL_HEADERS: (keyof EmailRow)[] = ["Email", "FirstName", "EmailType", "Subject", "BodyHtml"];
 
+/** How long a Leader is congratulated for after sign-off; after that they get no monthly email. */
+export const LEADER_CONGRATS_DAYS = 31;
 const LEADER_TOOLS = ["teams", "forms", "canva", "edpuzzle", "copilot", "immersive"];
 const LEADER_TOOL_NAME: Record<string, string> = { teams: "MS Teams", forms: "MS Forms", canva: "Canva", edpuzzle: "Edpuzzle", copilot: "Microsoft Copilot", immersive: "Immersive Room" };
 const DAY = 86_400_000;
@@ -50,7 +53,7 @@ export function focusLine(focus: EmailFocus | null) {
 }
 
 export function buildEmailRows(input: {
-  staff: any[]; completions: EmailCompletion[]; shares: EmailShare[]; events: EmailEvent[]; modules: EmailModule[]; focus: EmailFocus | null; now?: number;
+  staff: any[]; completions: EmailCompletion[]; shares: EmailShare[]; cards?: EmailLeaderCard[]; events: EmailEvent[]; modules: EmailModule[]; focus: EmailFocus | null; now?: number;
 }): EmailRow[] {
   const now = input.now ?? Date.now();
   const mod = new Map(input.modules.map((m) => [m.module_id, m]));
@@ -61,7 +64,12 @@ export function buildEmailRows(input: {
     if (target) (target.get(e) ?? target.set(e, []).get(e)!).push(c.module_id);
   }
   const shared = new Map<string, Set<string>>();
-  for (const s of input.shares) if (s.approved) { const e = s.staff_email.toLowerCase(); (shared.get(e) ?? shared.set(e, new Set()).get(e)!).add(s.tool); }
+  // Leader sign-off follows tags_earned (b4-leader): six approved shares plus a Leader card,
+  // dated by the latest of those shares and the card.
+  const latest = new Map<string, number>(), hasCard = new Set<string>();
+  const stamp = (e: string, at?: string | null) => { const t = at ? new Date(at).getTime() : NaN; if (!Number.isNaN(t)) latest.set(e, Math.max(latest.get(e) ?? 0, t)); };
+  for (const s of input.shares) if (s.approved && LEADER_TOOLS.includes(s.tool)) { const e = s.staff_email.toLowerCase(); (shared.get(e) ?? shared.set(e, new Set()).get(e)!).add(s.tool); stamp(e, s.declared_at); }
+  for (const c of input.cards ?? []) { const e = c.staff_email.toLowerCase(); hasCard.add(e); stamp(e, c.created_at); }
   const recent = new Map<string, EmailEvent>();
   for (const ev of input.events) {
     if (ev.event !== "explorer_complete" && ev.event !== "practitioner_complete") continue;
@@ -119,8 +127,15 @@ export function buildEmailRows(input: {
         para = `Congratulations on completing Explorer. Your badge is on its way. Practitioner is now open` + (n ? `, starting with ${escapeHtml(n.name)}, which shows you how to ${n.benefit}.` : ".");
       }
     };
-    if (level === "Leader" && !nextTool) { type = "leader_complete"; subject = "Your Big 4 update"; para = "Thank you for sharing across all six tools. Your examples are on the Leaders board for colleagues to use."; }
-    else if (level === "Leader") { type = "leader_sharing"; subject = "Your Big 4 update"; para = `Thank you for leading the way. Your next tool to share on Padlet is ${LEADER_TOOL_NAME[nextTool!]}. Colleagues find real classroom examples the most useful.`; }
+    if (level === "Leader" && !nextTool && hasCard.has(e)) {
+      // Congratulated once: only while the sign-off is recent, then no monthly email at all.
+      const signedOff = latest.get(e);
+      if (signedOff === undefined || now - signedOff > LEADER_CONGRATS_DAYS * DAY) continue;
+      type = "leader_complete"; subject = "Congratulations, you've completed your Big 4 journey";
+      para = "Congratulations, you've completed your Big 4 journey. You've shared all six tools and you're now a Big 4 Leader. Thank you for the practice you've shared. Colleagues can find your examples on the Big 4 Leaders board.";
+    }
+    else if (level === "Leader" && !nextTool) { type = "leader_sharing"; subject = "Your Big 4 update"; para = "Thank you for sharing all six tools. The last step to be signed off as a Big 4 Leader is to add your 'one thing I'd try' card on the platform."; }
+    else if (level === "Leader") { type = "leader_sharing"; subject = "Your Big 4 update"; para = `Thank you for leading the way. You'll be signed off as a Big 4 Leader once you've shared all six tools on Padlet and added your 'one thing I'd try' card on the platform. Your next tool to share is ${LEADER_TOOL_NAME[nextTool!]}. Colleagues find real classroom examples the most useful.`; }
     else if (ev) finished(ev.event === "practitioner_complete" ? "Practitioner" : "Explorer");
     else if (outstanding.length === 0) finished(level);
     else {

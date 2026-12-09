@@ -32,14 +32,23 @@ export const buildNudge = (
   tasks: ModuleCardSpec[],
   minutes: Record<string, number>,
   nextLeaderTool: string | null,
+  hasLeaderCard = false,
 ): Content => {
   const minsFor = (t: ModuleCardSpec) => t.partIds.reduce((s, id) => s + (minutes[id] ?? 0), 0);
   if (level === "Leader") {
+    // Signed off as a Leader = all six tools shared and approved, plus a Leader card (same rule as the b4-leader tag).
+    if (!nextLeaderTool && hasLeaderCard)
+      return { heading: "You're a Big 4 Leader", body: "Congratulations, you've completed your Big 4 journey." };
     if (!nextLeaderTool)
-      return { heading: "You've shared all six tools", body: "Thank you for sharing your practice with colleagues. Everything is in place." };
+      return {
+        heading: "One step left",
+        body: "Thank you for sharing all six tools. The last step to be signed off as a Big 4 Leader is to add your 'one thing I'd try' card on the platform.",
+        cta: { label: "Add my card", to: "/leaders/card", loading: "Opening your card…" },
+      };
     return {
       heading: "Your next share",
       body: `Next up on Padlet: ${nextLeaderTool}. Share an example of how you've used it with your learners.`,
+      sub: "You'll be signed off as a Big 4 Leader once you've shared all six tools on Padlet and added your 'one thing I'd try' card.",
       cta: { label: "Go to my sharing", to: "/journey#pathway", loading: "Opening your sharing…" },
     };
   }
@@ -80,6 +89,7 @@ const DailyNudgeModal = ({ level, tasks, email, onClose }: Props) => {
   const [open, setOpen] = useState(true);
   const [minutes, setMinutes] = useState<Record<string, number> | null>(null);
   const [leaderTool, setLeaderTool] = useState<string | null | undefined>(level === "Leader" ? undefined : null);
+  const [hasCard, setHasCard] = useState<boolean | undefined>(level === "Leader" ? undefined : false);
 
   useEffect(() => {
     supabase.from("modules").select("module_id,estimated_minutes").then(({ data }) => {
@@ -88,10 +98,11 @@ const DailyNudgeModal = ({ level, tasks, email, onClose }: Props) => {
       setMinutes(m);
     });
     if (level === "Leader") {
-      supabase.from("leader_shares").select("tool").ilike("staff_email", email).then(({ data }) => {
+      supabase.from("leader_shares").select("tool").ilike("staff_email", email).eq("approved", true).then(({ data }) => {
         const shared = new Set((data ?? []).map((r) => r.tool));
         setLeaderTool(LEADER_TOOLS.find((t) => !shared.has(t.key))?.label ?? null);
       });
+      supabase.from("leader_cards").select("id").ilike("staff_email", email).maybeSingle().then(({ data }) => setHasCard(!!data));
     }
     // Record today so it shows once per UK day, across devices.
     supabase.from("staff_profiles")
@@ -100,8 +111,8 @@ const DailyNudgeModal = ({ level, tasks, email, onClose }: Props) => {
       .then(() => undefined);
   }, [level, email]);
 
-  if (minutes === null || leaderTool === undefined) return null;
-  const c = buildNudge(level, tasks, minutes, leaderTool);
+  if (minutes === null || leaderTool === undefined || hasCard === undefined) return null;
+  const c = buildNudge(level, tasks, minutes, leaderTool, hasCard);
   const styles = LEVEL_STYLES[level];
 
   const close = () => { setOpen(false); onClose(); };

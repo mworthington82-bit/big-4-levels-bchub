@@ -10,7 +10,7 @@ const input = "w-full rounded-lg border border-border bg-background px-3 py-2 te
 const db = supabase as any;
 
 const MonthlyEmails = ({ refreshKey = 0 }: { refreshKey?: number }) => {
-  const [data, setData] = useState<{ staff: any[]; completions: any[]; shares: any[]; events: any[] }>({ staff: [], completions: [], shares: [], events: [] });
+  const [data, setData] = useState<{ staff: any[]; completions: any[]; shares: any[]; cards: any[]; events: any[] }>({ staff: [], completions: [], shares: [], cards: [], events: [] });
   const [modules, setModules] = useState<(EmailModule & { module_title: string; level: string })[]>([]);
   const [focus, setFocus] = useState<EmailFocus | null>(null);
   const [form, setForm] = useState({ month: "", topic: "", dates_text: "", booking_link: "", recordings_link: "" });
@@ -21,15 +21,16 @@ const MonthlyEmails = ({ refreshKey = 0 }: { refreshKey?: number }) => {
 
   useEffect(() => { (async () => {
     setLoading(true);
-    const [s, c, l, ev, m, f] = await Promise.all([
+    const [s, c, l, k, ev, m, f] = await Promise.all([
       supabase.from("staff_profiles").select(MONTHLY_EMAIL_STAFF_COLS),
       supabase.from("module_completions").select("staff_email,module_id,quiz_passed,completed_via"),
-      supabase.from("leader_shares").select("staff_email,tool,approved"),
+      supabase.from("leader_shares").select("staff_email,tool,approved,declared_at"),
+      supabase.from("leader_cards").select("staff_email,created_at"),
       supabase.from("progression_events").select("staff_email,event,occurred_at"),
       db.from("modules").select("module_id,module_title,level,estimated_minutes,email_benefit").order("level").order("module_id"),
       db.from("monthly_email_focus").select("month,topic,dates_text,booking_link,recordings_link").maybeSingle(),
     ]);
-    setData({ staff: s.data ?? [], completions: c.data ?? [], shares: l.data ?? [], events: ev.data ?? [] });
+    setData({ staff: s.data ?? [], completions: c.data ?? [], shares: l.data ?? [], cards: k.data ?? [], events: ev.data ?? [] });
     setModules(m.data ?? []);
     setFocus(f.data ?? null);
     if (f.data) setForm({ month: f.data.month, topic: f.data.topic, dates_text: f.data.dates_text ?? "", booking_link: f.data.booking_link ?? "", recordings_link: f.data.recordings_link ?? "" });

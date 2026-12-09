@@ -30,11 +30,36 @@ test("priority: check_waiting, one_away, modules_to_go, level_finished, leader",
   expect(run([st()])[0].BodyHtml).toContain(BADGE_LINE);
   expect(run([st({ practitioner_unlocked: true })], { events: [{ staff_email: "a@bradfordcollege.ac.uk", event: "explorer_complete", occurred_at: "2026-11-10" }] })[0].Subject).toBe("You've completed Big 4 Explorer");
   expect(run([st({ practitioner_unlocked: true })], { events: [{ staff_email: "a@bradfordcollege.ac.uk", event: "explorer_complete", occurred_at: "2026-11-10" }] })[0].BodyHtml).toContain(BADGE_LINE);
-  const all = ["teams","forms","canva","edpuzzle","copilot","immersive"].map((tool) => ({ staff_email: "a@bradfordcollege.ac.uk", tool, approved: true }));
-  const lc = run([st({ leader_unlocked: true })], { shares: all })[0];
-  expect(lc.EmailType).toBe("monthly:leader_complete"); expect(lc.BodyHtml).not.toContain("pin badge"); expect(lc.BodyHtml).not.toContain(BADGE_LINE);
-  expect(run([st({ leader_unlocked: true })], { shares: all.slice(0, 2) })[0].BodyHtml).toContain("next tool to share on Padlet is Canva");
+  const all = ["teams","forms","canva","edpuzzle","copilot","immersive"].map((tool) => ({ staff_email: "a@bradfordcollege.ac.uk", tool, approved: true, declared_at: "2026-10-01T10:00:00Z" }));
+  expect(run([st({ leader_unlocked: true })], { shares: all.slice(0, 2) })[0].BodyHtml).toContain("<p>Thank you for leading the way. You'll be signed off as a Big 4 Leader once you've shared all six tools on Padlet and added your 'one thing I'd try' card on the platform. Your next tool to share is Canva. Colleagues find real classroom examples the most useful.</p>");
   expect(run([st({ leader_unlocked: true })], { shares: all.slice(0, 2) })[0].BodyHtml).toContain(BADGE_LINE);
+});
+test("Leader is signed off only with six approved shares and a card, and is congratulated once", () => {
+  const A = "a@bradfordcollege.ac.uk", leader = [st({ leader_unlocked: true })];
+  const all = ["teams","forms","canva","edpuzzle","copilot","immersive"].map((tool) => ({ staff_email: A, tool, approved: true, declared_at: "2026-10-01T10:00:00Z" }));
+  const card = (created_at) => [{ staff_email: "A@bradfordcollege.ac.uk", created_at }];
+  // Six shared, no card: card-only wording, still a sharing email.
+  const noCard = run(leader, { shares: all })[0];
+  expect(noCard.EmailType).toBe("monthly:leader_sharing");
+  expect(noCard.BodyHtml).toContain("<p>Thank you for sharing all six tools. The last step to be signed off as a Big 4 Leader is to add your 'one thing I'd try' card on the platform.</p>");
+  expect(noCard.BodyHtml).toContain(BADGE_LINE);
+  // A card without all six approved shares is not a sign-off.
+  const unapproved = all.map((s, i) => i === 5 ? { ...s, approved: false } : s);
+  const five = run(leader, { shares: unapproved, cards: card("2026-11-20T10:00:00Z") })[0];
+  expect(five.EmailType).toBe("monthly:leader_sharing"); expect(five.BodyHtml).toContain("Your next tool to share is Immersive Room.");
+  // Signed off within the last 31 days (dated by the later of shares and card): congratulated.
+  const lc = run(leader, { shares: all, cards: card("2026-10-22T00:00:00Z") })[0];
+  expect(lc.EmailType).toBe("monthly:leader_complete");
+  expect(lc.Subject).toBe("Congratulations, you've completed your Big 4 journey");
+  expect(lc.BodyHtml).toContain("<p>Congratulations, you've completed your Big 4 journey. You've shared all six tools and you're now a Big 4 Leader. Thank you for the practice you've shared. Colleagues can find your examples on the Big 4 Leaders board.</p>");
+  expect(lc.BodyHtml).not.toContain("pin badge"); expect(lc.BodyHtml).not.toContain("ThreadWorks");
+  // Signed off more than 31 days ago: no monthly email at all.
+  expect(run(leader, { shares: all, cards: card("2026-10-21T23:59:59Z") })).toEqual([]);
+  // The date is the latest of shares and card, so a late share keeps it recent.
+  const lateShare = all.map((s, i) => i === 0 ? { ...s, declared_at: "2026-11-15T09:00:00Z" } : s);
+  expect(run(leader, { shares: lateShare, cards: card("2026-09-01T10:00:00Z") })[0].EmailType).toBe("monthly:leader_complete");
+  const input = { staff: leader, completions: [], shares: all, cards: card("2026-11-01T10:00:00Z"), events: [], modules, focus: null, now: Date.parse("2026-11-22") };
+  expect(coreBuild(input)).toEqual(buildEmailRows(input));
 });
 test("workbook has a table named Emails", async () => {
   const wb = new ExcelJS.Workbook(); await wb.xlsx.load(await emailsWorkbook(run([st()])));

@@ -37,16 +37,17 @@ Deno.serve(async (req) => {
         if (error) throw error; out.push(...(data ?? [])); if (!data || data.length < 1000) return out;
       }
     };
-    const [staff, completions, shares, events, modules, focusRes] = await Promise.all([
+    const [staff, completions, shares, cards, events, modules, focusRes] = await Promise.all([
       all("staff_profiles", MONTHLY_EMAIL_STAFF_COLS),
       all("module_completions", "staff_email,module_id,quiz_passed,completed_via"),
-      all("leader_shares", "staff_email,tool,approved"),
+      all("leader_shares", "staff_email,tool,approved,declared_at"),
+      all("leader_cards", "staff_email,created_at"),
       all("progression_events", "staff_email,event,occurred_at"),
       all("modules", "module_id,estimated_minutes,email_benefit"),
       db.from("monthly_email_focus").select("month,topic,dates_text,booking_link,recordings_link").maybeSingle(),
     ]);
     const focus = focusRes.data ?? null;
-    let rows = buildEmailRows({ staff, completions, shares, events, modules, focus });
+    let rows = buildEmailRows({ staff, completions, shares, cards, events, modules, focus });
     if (only) rows = rows.filter((r) => r.Email.toLowerCase() === only);
     const paused = cfg!.paused === true;
     const base = { generated_at: new Date().toISOString(), focus, paused, total: rows.length };
