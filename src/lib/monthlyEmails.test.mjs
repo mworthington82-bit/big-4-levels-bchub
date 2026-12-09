@@ -53,3 +53,30 @@ test("edge function path produces identical rows to admin path", () => {
   expect(coreBuild(noFocus)).toEqual(buildEmailRows(noFocus));
   expect(buildEmailRows(noFocus)[1].BodyHtml).toContain(focusLine(null));
 });
+
+const recordingFocus = { month: "December 2026", topic: "Edpuzzle", dates_text: null, booking_link: null, recordings_link: "https://example.org/recordings" };
+test("focus with recordings but no dates offers recordings and platform sign-off", () => {
+  const expected = 'This month\'s focus is Edpuzzle. If you missed the webinars, you can <a href="https://example.org/recordings">watch the recordings</a>, then complete the knowledge check and reflection on the platform to sign off the module. New webinar dates are always advertised in advance on the Go Digital Teams channel.';
+  for (const dates_text of [null, "", "   "]) expect(focusLine({ ...recordingFocus, dates_text })).toBe(expected);
+});
+test("focus with neither dates nor recordings offers self-paced modules", () => {
+  for (const recordings_link of [null, "", "   "]) expect(focusLine({ ...recordingFocus, recordings_link })).toBe("This month's focus is Edpuzzle. Every module can be done online, at a time that suits you. New webinar dates are always advertised in advance on the Go Digital Teams channel.");
+});
+test("dated focus links only the recorded sentence and retains booking behaviour", () => {
+  expect(focusLine({ ...recordingFocus, dates_text: "Tue 1 Dec", booking_link: "https://example.org/book" })).toBe('This month\'s focus is Edpuzzle. Webinars run on Tue 1 Dec, and attending counts towards your modules. <a href="https://example.org/book">Book through the platform</a>. <a href="https://example.org/recordings">Sessions are recorded</a>, and new dates are always advertised in advance on the Go Digital Teams channel.');
+});
+test("focus escapes topic and recording link in both recording branches", () => {
+  for (const dates_text of [null, "Tue 1 Dec"]) {
+    const line = focusLine({ ...recordingFocus, dates_text, topic: 'Edpuzzle <Code> & "learning"', recordings_link: 'https://example.org/?a="x"&b=<y>\'z' });
+    expect(line).toContain('Edpuzzle &lt;Code&gt; &amp; &quot;learning&quot;');
+    expect(line).toContain('href="https://example.org/?a=&quot;x&quot;&amp;b=&lt;y&gt;&#39;z"');
+  }
+});
+test("admin and edge email rows stay identical for every focus branch", () => {
+  for (const focus of [null, recordingFocus, { ...recordingFocus, recordings_link: null }, { ...recordingFocus, dates_text: "Tue 1 Dec" }, { ...recordingFocus, dates_text: "Tue 1 Dec", recordings_link: null }]) {
+    const input = { staff: [st()], completions: [], shares: [], events: [], modules, focus, now: Date.parse("2026-11-22") };
+    const rows = buildEmailRows(input);
+    expect(coreBuild(input)).toEqual(rows);
+    expect(rows[0].BodyHtml).toContain(`<p>${focusLine(focus)}</p>`);
+  }
+});

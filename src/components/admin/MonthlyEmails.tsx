@@ -13,7 +13,7 @@ const MonthlyEmails = ({ refreshKey = 0 }: { refreshKey?: number }) => {
   const [data, setData] = useState<{ staff: any[]; completions: any[]; shares: any[]; events: any[] }>({ staff: [], completions: [], shares: [], events: [] });
   const [modules, setModules] = useState<(EmailModule & { module_title: string; level: string })[]>([]);
   const [focus, setFocus] = useState<EmailFocus | null>(null);
-  const [form, setForm] = useState({ month: "", topic: "", dates_text: "", booking_link: "" });
+  const [form, setForm] = useState({ month: "", topic: "", dates_text: "", booking_link: "", recordings_link: "" });
   const [loading, setLoading] = useState(true);
   const [msg, setMsg] = useState("");
   const [only, setOnly] = useState("");
@@ -27,12 +27,12 @@ const MonthlyEmails = ({ refreshKey = 0 }: { refreshKey?: number }) => {
       supabase.from("leader_shares").select("staff_email,tool,approved"),
       supabase.from("progression_events").select("staff_email,event,occurred_at"),
       db.from("modules").select("module_id,module_title,level,estimated_minutes,email_benefit").order("level").order("module_id"),
-      db.from("monthly_email_focus").select("month,topic,dates_text,booking_link").maybeSingle(),
+      db.from("monthly_email_focus").select("month,topic,dates_text,booking_link,recordings_link").maybeSingle(),
     ]);
     setData({ staff: s.data ?? [], completions: c.data ?? [], shares: l.data ?? [], events: ev.data ?? [] });
     setModules(m.data ?? []);
     setFocus(f.data ?? null);
-    if (f.data) setForm({ month: f.data.month, topic: f.data.topic, dates_text: f.data.dates_text, booking_link: f.data.booking_link ?? "" });
+    if (f.data) setForm({ month: f.data.month, topic: f.data.topic, dates_text: f.data.dates_text ?? "", booking_link: f.data.booking_link ?? "", recordings_link: f.data.recordings_link ?? "" });
     setLoading(false);
   })(); }, [refreshKey]);
 
@@ -42,8 +42,8 @@ const MonthlyEmails = ({ refreshKey = 0 }: { refreshKey?: number }) => {
 
   const flash = (t: string) => { setMsg(t); setTimeout(() => setMsg(""), 3000); };
   const saveFocus = async () => {
-    if (!form.month.trim() || !form.topic.trim() || !form.dates_text.trim()) return flash("Month, topic and dates are needed.");
-    const row = { id: 1, month: form.month.trim(), topic: form.topic.trim(), dates_text: form.dates_text.trim(), booking_link: form.booking_link.trim() || null, updated_at: new Date().toISOString() };
+    if (!form.month.trim() || !form.topic.trim()) return flash("Month and topic are needed.");
+    const row = { id: 1, month: form.month.trim(), topic: form.topic.trim(), dates_text: form.dates_text.trim() || null, booking_link: form.booking_link.trim() || null, recordings_link: form.recordings_link.trim() || null, updated_at: new Date().toISOString() };
     const { error } = await db.from("monthly_email_focus").upsert(row);
     if (error) return flash("Could not save the focus month.");
     setFocus(row); flash("Focus month saved.");
@@ -51,7 +51,7 @@ const MonthlyEmails = ({ refreshKey = 0 }: { refreshKey?: number }) => {
   const clearFocus = async () => {
     const { error } = await db.from("monthly_email_focus").delete().eq("id", 1);
     if (error) return flash("Could not clear the focus month.");
-    setFocus(null); setForm({ month: "", topic: "", dates_text: "", booking_link: "" }); flash("Focus month cleared.");
+    setFocus(null); setForm({ month: "", topic: "", dates_text: "", booking_link: "", recordings_link: "" }); flash("Focus month cleared.");
   };
   const saveBenefit = async (id: string, value: string) => {
     const { error } = await db.from("modules").update({ email_benefit: value.trim() || null }).eq("module_id", id);
@@ -82,8 +82,9 @@ const MonthlyEmails = ({ refreshKey = 0 }: { refreshKey?: number }) => {
             <div className="grid gap-3 md:grid-cols-2">
               <label className="text-sm">Month<input className={input} placeholder="December 2026" value={form.month} onChange={(e) => setForm({ ...form, month: e.target.value })} /></label>
               <label className="text-sm">Topic<input className={input} value={form.topic} onChange={(e) => setForm({ ...form, topic: e.target.value })} /></label>
-              <label className="text-sm">Dates and times<input className={input} placeholder="Tue 1 Dec, 12:00–13:00" value={form.dates_text} onChange={(e) => setForm({ ...form, dates_text: e.target.value })} /></label>
+              <label className="text-sm">Dates and times (optional)<input className={input} placeholder="Tue 1 Dec, 12:00–13:00" value={form.dates_text} onChange={(e) => setForm({ ...form, dates_text: e.target.value })} /></label>
               <label className="text-sm">Booking link (optional)<input className={input} value={form.booking_link} onChange={(e) => setForm({ ...form, booking_link: e.target.value })} /></label>
+              <label className="text-sm">Recordings link (optional)<input className={input} value={form.recordings_link} onChange={(e) => setForm({ ...form, recordings_link: e.target.value })} /></label>
             </div>
             <div className="flex gap-2">
               <button onClick={saveFocus} className="inline-flex items-center gap-2 rounded-lg bg-b4-deep px-4 py-2 text-sm font-semibold text-white hover:opacity-90"><Save className="w-4 h-4" />Save focus month</button>

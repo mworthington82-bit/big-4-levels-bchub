@@ -6,7 +6,7 @@ export const MONTHLY_EMAIL_STAFF_COLS = "email,name,user_id,assigned_level,pract
 export const emailTypeCounts = (rows: { EmailType: string }[]) => { const m: Record<string, number> = {}; rows.forEach((r) => { m[r.EmailType] = (m[r.EmailType] ?? 0) + 1; }); return m; };
 
 export interface EmailModule { module_id: string; estimated_minutes: number; email_benefit: string | null }
-export interface EmailFocus { month: string; topic: string; dates_text: string; booking_link: string | null }
+export interface EmailFocus { month: string; topic: string; dates_text: string | null; booking_link: string | null; recordings_link?: string | null }
 export interface EmailCompletion { staff_email: string; module_id: string; quiz_passed: boolean | null; completed_via?: string | null }
 export interface EmailShare { staff_email: string; tool: string; approved: boolean }
 export interface EmailEvent { staff_email: string; event: string; occurred_at: string }
@@ -38,8 +38,15 @@ const CLOSING = [
 
 export function focusLine(focus: EmailFocus | null) {
   if (!focus) return "Every module can be done online, at a time that suits you, so you can work through them at your own pace. Webinar dates are always advertised in advance on the Go Digital Teams channel, and sessions are recorded.";
+  const intro = `This month's focus is ${escapeHtml(focus.topic)}.`;
+  const recordings = focus.recordings_link?.trim();
+  if (!focus.dates_text?.trim()) {
+    if (recordings) return `${intro} If you missed the webinars, you can <a href="${escapeHtml(recordings)}">watch the recordings</a>, then complete the knowledge check and reflection on the platform to sign off the module. New webinar dates are always advertised in advance on the Go Digital Teams channel.`;
+    return `${intro} Every module can be done online, at a time that suits you. New webinar dates are always advertised in advance on the Go Digital Teams channel.`;
+  }
   const book = focus.booking_link ? `<a href="${escapeHtml(focus.booking_link)}">Book through the platform</a>` : "Book through the platform";
-  return `This month's focus is ${escapeHtml(focus.topic)}. Webinars run on ${escapeHtml(focus.dates_text)}, and attending counts towards your modules. ${book}. Sessions are recorded, and new dates are always advertised in advance on the Go Digital Teams channel.`;
+  const recorded = recordings ? `<a href="${escapeHtml(recordings)}">Sessions are recorded</a>` : "Sessions are recorded";
+  return `${intro} Webinars run on ${escapeHtml(focus.dates_text)}, and attending counts towards your modules. ${book}. ${recorded}, and new dates are always advertised in advance on the Go Digital Teams channel.`;
 }
 
 export function buildEmailRows(input: {

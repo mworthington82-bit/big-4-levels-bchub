@@ -43,7 +43,7 @@ Deno.serve(async (req) => {
       all("leader_shares", "staff_email,tool,approved"),
       all("progression_events", "staff_email,event,occurred_at"),
       all("modules", "module_id,estimated_minutes,email_benefit"),
-      db.from("monthly_email_focus").select("month,topic,dates_text,booking_link").maybeSingle(),
+      db.from("monthly_email_focus").select("month,topic,dates_text,booking_link,recordings_link").maybeSingle(),
     ]);
     const focus = focusRes.data ?? null;
     let rows = buildEmailRows({ staff, completions, shares, events, modules, focus });

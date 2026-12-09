@@ -1,4 +1,5 @@
 # Department split
+- [x] Add optional monthly focus recordings and dates, verify email branches and redeploy monthly-emails without changing focus data (10 tests pass; signed-in admin screen verification blocked by Microsoft sign-in).
 - [x] Add and verify admin-only Staff levels CSV and Excel downloads with exact headers, valid emails, history, activity and journey completion counts (382 exported; 20 missing/invalid emails listed separately).
 - [x] Match the supplied staff lists by email and update existing staff departments only (30 CPS, 20 Professional services).
 - [x] Support both new departments in department selections and CSV validation.

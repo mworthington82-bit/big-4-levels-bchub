@@ -973,26 +973,29 @@ export type Database = {
       monthly_email_focus: {
         Row: {
           booking_link: string | null
-          dates_text: string
+          dates_text: string | null
           id: number
           month: string
+          recordings_link: string | null
           topic: string
           updated_at: string
         }
         ComputedFields: never
         Insert: {
           booking_link?: string | null
-          dates_text: string
+          dates_text?: string | null
           id?: number
           month: string
+          recordings_link?: string | null
           topic: string
           updated_at?: string
         }
         Update: {
           booking_link?: string | null
-          dates_text?: string
+          dates_text?: string | null
           id?: number
           month?: string
+          recordings_link?: string | null
           topic?: string
           updated_at?: string
         }
