@@ -113,6 +113,20 @@
       "when": 1797177627067,
       "tag": "0015_create_striker_swings",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1797178532690,
+      "tag": "0016_tighten_open_read_rules",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1797178558902,
+      "tag": "0017_leader_photos_owner_read",
+      "breakpoints": true
     }
   ]
 }
