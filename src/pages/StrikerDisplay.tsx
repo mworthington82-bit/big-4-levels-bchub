@@ -1,20 +1,27 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AnimatePresence, animate, motion, useAnimationControls, useMotionValue, useMotionValueEvent, useReducedMotion } from "framer-motion";
+import { AnimatePresence, animate, motion, useAnimationControls, useMotionValue, useMotionValueEvent, useReducedMotion, useSpring, useTransform } from "framer-motion";
 import { useQuery } from "@tanstack/react-query";
 import { QRCodeSVG } from "qrcode.react";
-import Stage from "@/components/striker/Stage";
-import Tower, { stepY, yToStep } from "@/components/striker/Tower";
-import ResultTag from "@/components/striker/ResultTag";
+import Stage, { STAGE_H, STAGE_W } from "@/components/striker/Stage";
+import Tower, { CX, PUCK, stepY, yToStep } from "@/components/striker/Tower";
+import tile from "@/assets/big4-tile.png";
+import ResultTag, { type Reaction } from "@/components/striker/ResultTag";
 import AttractPanel from "@/components/striker/AttractPanel";
 import WoolConfetti from "@/components/striker/WoolConfetti";
 import { newRoomCode, useStrikerChannel, type Phase, type Player, type StrikerMsg } from "@/lib/striker/channel";
-import { departmentRace, findByUsername, loadBestToday, markSwung, preparePlayer } from "@/lib/striker/lookup";
+import { isNewFastest, validReaction, voiceForResult, type Fastest, type Highlight } from "@/lib/striker/highlights";
+import { departmentRace, findByUsername, loadToday, markSwung, preparePlayer } from "@/lib/striker/lookup";
 import * as sound from "@/lib/striker/sound";
 import { ST, useStrikerFont } from "@/lib/striker/theme";
 
 const HIT_DEBOUNCE_MS = 3000;
 const RESULT_MS = 12000;
 const RESET_KEY = "striker_reset_at";
+const PEAK_HOLD_MS = 1100;
+const CAM_ZOOM = 1.25;
+const REPLAY_EVERY_MS = 20000;
+const REPLAY_HOLD_MS = 3600;
+const ATTRACT_VOICE_EVERY_MS = 120000;
 const sleep = (ms: number) => new Promise<void>((r) => window.setTimeout(r, ms));
 
 /** Falls under gravity onto a peg at `floor`, with a few bounces. */
@@ -66,20 +73,44 @@ const StrikerDisplay = () => {
   const [burst, setBurst] = useState(0);
   const [muted, setMutedState] = useState(false);
   const [best, setBest] = useState<{ firstName: string; steps: number } | null>(null);
+  const [voiceOff, setVoiceOffState] = useState(false);
+  const [fastest, setFastestState] = useState<Fastest[]>([]);
+  const [reaction, setReaction] = useState<Reaction | null>(null);
+  const [falseStart, setFalseStart] = useState(0);
+  const [replay, setReplay] = useState<Highlight | null>(null);
   const [typed, setTyped] = useState("");
   const [typedError, setTypedError] = useState("");
 
   const puckY = useMotionValue(stepY(0));
+  // Camera: zooms in on the tower and follows the puck, never past the edges of the stage.
+  const camS = useMotionValue(1);
+  const camY = useSpring(puckY, { stiffness: 140, damping: 26 });
+  const camX = useTransform(camS, (s) => -Math.min(Math.max(CX - STAGE_W / s / 2, 0), STAGE_W - STAGE_W / s) * s);
+  const camTop = useTransform([camS, camY], ([s, y]: number[]) => {
+    const viewH = STAGE_H / s;
+    return -Math.min(Math.max(y - viewH * 0.6, 0), STAGE_H - viewH) * s;
+  });
+  const ghostY = useMotionValue(stepY(0));
+  const ghostO = useMotionValue(0);
   const shake = useAnimationControls();
   const phaseRef = useRef<Phase>("attract");
   const playerRef = useRef<Player | null>(null);
   const mutedRef = useRef(false);
+  const voiceOffRef = useRef(false);
+  const fastestRef = useRef<Fastest[]>([]);
+  const highlights = useRef<Highlight[]>([]);
+  const replayIdx = useRef(0);
+  const replayRun = useRef(0);
+  const readyAt = useRef(0);
+  const lastSave = useRef<Promise<void>>(Promise.resolve());
+  const lastAttractVoice = useRef(0);
+  const falseTimer = useRef(0);
   const run = useRef(0);
   const lastHit = useRef(0);
   const sendRef = useRef<(m: StrikerMsg) => void>(() => {});
 
   const announce = useCallback(() => {
-    sendRef.current({ t: "state", phase: phaseRef.current, muted: mutedRef.current, name: playerRef.current?.firstName ?? null });
+    sendRef.current({ t: "state", phase: phaseRef.current, muted: mutedRef.current, voiceOff: voiceOffRef.current, name: playerRef.current?.firstName ?? null });
   }, []);
   const setPhase = useCallback((p: Phase) => {
     phaseRef.current = p;
@@ -91,12 +122,36 @@ const StrikerDisplay = () => {
     setPlayerState(p);
   };
 
+  const setFastest = (f: Fastest[]) => {
+    fastestRef.current = f;
+    setFastestState(f);
+  };
+
+  /** Score to beat, fastest hands and replays, read back from today's swing log. */
+  const refreshToday = useCallback(async () => {
+    try {
+      await lastSave.current;
+      const t = await loadToday(localStorage.getItem(RESET_KEY));
+      setBest(t.best);
+      setFastest(t.fastest);
+      highlights.current = t.highlights;
+    } catch {
+      // Keep what is on screen; the next round reads it again.
+    }
+  }, []);
+
+  const stopReplay = useCallback(() => {
+    replayRun.current += 1;
+    ghostO.set(0);
+    setReplay(null);
+  }, [ghostO]);
+
   const { data: race = [] } = useQuery({ queryKey: ["striker", "department-race"], queryFn: departmentRace, staleTime: 10 * 60 * 1000 });
 
   useEffect(() => {
     document.title = "Big 4 Strength Test";
-    void loadBestToday(localStorage.getItem(RESET_KEY)).then((b) => b && setBest((cur) => (cur && cur.steps >= b.steps ? cur : b)));
-  }, []);
+    void refreshToday();
+  }, [refreshToday]);
 
   useMotionValueEvent(puckY, "change", (v) => {
     const s = Math.max(0, Math.floor(yToStep(v) + 0.2));
@@ -108,18 +163,25 @@ const StrikerDisplay = () => {
     setCount(null);
     setOoh(false);
     setPlayer(null);
+    setReaction(null);
+    sound.stopDrumroll();
+    void animate(camS, 1, { duration: 0.5, ease: "easeOut" });
     setPhase("attract");
     void animate(puckY, stepY(0), { type: "spring", stiffness: 70, damping: 16 });
-  }, [puckY, setPhase]);
+    void refreshToday();
+  }, [puckY, camS, setPhase, refreshToday]);
 
   const sendUp = useCallback(async (p: Player) => {
     if (phaseRef.current === "swing") return;
     const id = ++run.current;
     const stale = () => run.current !== id;
+    stopReplay();
     setPlayer(p);
     setCount(null);
     setOoh(false);
+    setReaction(null);
     setPhase("name");
+    void sound.say("sendup");
     void animate(puckY, stepY(0), { type: "spring", stiffness: 70, damping: 16 });
     await sleep(1700);
     if (stale()) return;
@@ -133,9 +195,11 @@ const StrikerDisplay = () => {
     setCount(null);
     sound.go();
     setPhase("ready");
-  }, [puckY, setPhase]);
+    // The reaction clock starts the moment "Hit it!" appears.
+    readyAt.current = performance.now();
+  }, [puckY, setPhase, stopReplay]);
 
-  const hit = useCallback(async () => {
+  const hit = useCallback(async (at: number) => {
     const p = playerRef.current;
     const now = Date.now();
     if (phaseRef.current !== "ready" || !p || now - lastHit.current < HIT_DEBOUNCE_MS) return;
@@ -144,7 +208,11 @@ const StrikerDisplay = () => {
     const stale = () => run.current !== id;
     setPhase("swing");
     sound.thwack();
-    void markSwung(p.swingId);
+    const raw = Math.max(0, Math.round(at - readyAt.current));
+    const ms = validReaction(raw) ? raw : null;
+    const react: Reaction = { ms, newFastest: isNewFastest(ms, fastestRef.current) };
+    setReaction(react);
+    lastSave.current = markSwung(p.swingId, ms).catch(() => {});
     const isLeader = p.steps >= 9;
 
     if (reduced) {
@@ -153,32 +221,60 @@ const StrikerDisplay = () => {
       if (isLeader) sound.bell();
       else sound.clunk();
     } else {
+      sound.drumroll();
+      void animate(camS, CAM_ZOOM, { duration: 0.9, ease: [0.3, 0, 0.2, 1] });
       void shake.start({ x: [0, -12, 9, -6, 3, 0], y: [0, 7, -5, 3, -1, 0], transition: { duration: 0.36 } });
       sound.whoosh();
       const peak = isLeader ? 9 : p.steps >= 8 ? 8.8 : 8.6;
       await animate(puckY, stepY(peak), { type: "spring", stiffness: 130, damping: 19, velocity: -2600, restDelta: 1.5, restSpeed: 30 });
       if (stale()) return;
       if (isLeader) {
+        // The camera stays on the bell while it bursts.
+        sound.stopDrumroll(true);
         setRing((r) => r + 1);
         setBurst((b) => b + 1);
         sound.bell();
         window.setTimeout(() => sound.stab(), 280);
         await sleep(1500);
-      } else {
-        setOoh(true);
-        await sleep(420);
         if (stale()) return;
+        void sound.say("leader");
+        await sleep(1400);
+      } else {
+        // Hold at the top with the drumroll, then "Ooh." and the drop.
+        await sleep(PEAK_HOLD_MS / 2);
+        if (stale()) return;
+        void sound.say("ooh");
+        await sleep(PEAK_HOLD_MS / 2);
+        if (stale()) return;
+        sound.stopDrumroll(true);
+        setOoh(true);
+        void animate(camS, 1, { duration: 1.1, ease: [0.4, 0, 0.2, 1] });
         await dropTo(puckY, stepY(p.steps), (n) => sound.clunk(n === 1 ? 1 : n === 2 ? 0.5 : 0.25), stale);
         setOoh(false);
       }
       if (stale()) return;
+      void animate(camS, 1, { duration: 0.9, ease: [0.4, 0, 0.2, 1] });
     }
+
+    if (ms !== null) {
+      const mine = { firstName: p.firstName, ms };
+      setFastest([...fastestRef.current, mine].sort((a, b) => a.ms - b.ms).slice(0, 3));
+    }
+    // The announcer: a line for the result (the bell ringer line has already been said), then any new record.
+    void (async () => {
+      await sleep(600);
+      if (stale()) return;
+      if (!isLeader || reduced) await sound.say(voiceForResult(p));
+      if (stale() || !react.newFastest) return;
+      sound.ping();
+      void sound.say("fastest");
+    })();
 
     setBest((cur) => (!cur || p.steps > cur.steps ? { firstName: p.firstName, steps: p.steps } : cur));
     setPhase("result");
     await sleep(RESULT_MS);
     if (!stale()) toAttract();
-  }, [puckY, reduced, setPhase, shake, toAttract]);
+  }, [puckY, camS, reduced, setPhase, shake, toAttract]);
 
   const { send } = useStrikerChannel(room, (m) => {
     if (m.t === "send") void sendUp(m.player);
@@ -189,9 +285,18 @@ const StrikerDisplay = () => {
       setMutedState(m.muted);
       sound.setMuted(m.muted);
       announce();
+    } else if (m.t === "voice") {
+      voiceOffRef.current = m.off;
+      setVoiceOffState(m.off);
+      sound.setVoiceOff(m.off);
+      announce();
     } else if (m.t === "reset") {
+      // Clears the score to beat, the fastest hands and the replays together.
       localStorage.setItem(RESET_KEY, new Date().toISOString());
       setBest(null);
+      setFastest([]);
+      highlights.current = [];
+      stopReplay();
     }
   });
   sendRef.current = send;
@@ -200,11 +305,22 @@ const StrikerDisplay = () => {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       sound.unlock();
-      if (phaseRef.current !== "ready") return;
-      if (e.key === "Enter" || e.key === " " || e.code === "Space") {
+      const isHit = e.key === "Enter" || e.key === " " || e.code === "Space";
+      if (!isHit) return;
+      const ph = phaseRef.current;
+      if (ph === "name" || ph === "count") {
+        // Too soon: say so, and carry on with the countdown. It is not the hit.
         e.preventDefault();
-        if (!e.repeat) void hit();
+        if (e.repeat) return;
+        sound.buzz();
+        setFalseStart((n) => n + 1);
+        window.clearTimeout(falseTimer.current);
+        falseTimer.current = window.setTimeout(() => setFalseStart(0), 1000);
+        return;
       }
+      if (ph !== "ready") return;
+      e.preventDefault();
+      if (!e.repeat) void hit(e.timeStamp);
     };
     const onPointer = () => sound.unlock();
     window.addEventListener("keydown", onKey);
@@ -224,6 +340,44 @@ const StrikerDisplay = () => {
     return () => window.clearInterval(id);
   }, [phase, reduced, puckY]);
 
+  // Idle: every so often, a ghost puck replays one of today's highlights.
+  useEffect(() => {
+    if (phase !== "attract") return;
+    const id = window.setInterval(async () => {
+      const list = highlights.current;
+      if (phaseRef.current !== "attract" || !list.length) return;
+      const h = list[replayIdx.current % list.length];
+      replayIdx.current += 1;
+      const run = ++replayRun.current;
+      const stale = () => replayRun.current !== run;
+      setReplay(h);
+      ghostY.set(reduced ? stepY(h.steps) : stepY(0));
+      void animate(ghostO, 0.5, { duration: 0.3 });
+      if (!reduced) await animate(ghostY, stepY(h.steps), { type: "spring", stiffness: 60, damping: 13 });
+      await sleep(REPLAY_HOLD_MS);
+      if (stale()) return;
+      setReplay(null);
+      void animate(ghostO, 0, { duration: 0.5 });
+    }, REPLAY_EVERY_MS);
+    return () => {
+      window.clearInterval(id);
+      stopReplay();
+    };
+  }, [phase, reduced, ghostY, ghostO, stopReplay]);
+
+  // Idle: the announcer calls people over, at most once every two minutes.
+  useEffect(() => {
+    if (phase !== "attract") return;
+    const id = window.setInterval(async () => {
+      if (phaseRef.current !== "attract" || Date.now() - lastAttractVoice.current < ATTRACT_VOICE_EVERY_MS) return;
+      const before = lastAttractVoice.current;
+      lastAttractVoice.current = Date.now();
+      // If nothing could be heard (sound still locked, muted, voice off), try again at the next check.
+      if (!(await sound.say("attract")) && phaseRef.current === "attract") lastAttractVoice.current = before;
+    }, 10000);
+    return () => window.clearInterval(id);
+  }, [phase]);
+
   const submitTyped = async () => {
     setTypedError("");
     try {
@@ -238,10 +392,12 @@ const StrikerDisplay = () => {
   };
 
   const overlay = phase === "name" || phase === "count";
-  const showName = player && (phase === "ready" || phase === "swing" || phase === "result");
+  // During the swing the camera is on the tower, so the name steps aside until the result.
+  const showName = player && (phase === "ready" || phase === "result" || (phase === "swing" && reduced));
 
   return (
     <Stage>
+      <motion.div style={{ position: "absolute", inset: 0, transformOrigin: "0 0", x: camX, y: camTop, scale: camS }}>
       <motion.div animate={shake} style={{ position: "absolute", inset: 0 }}>
         <Tower
           puckY={puckY}
@@ -252,7 +408,30 @@ const StrikerDisplay = () => {
           reduced={reduced}
         />
 
-        {phase === "attract" && <AttractPanel best={best} race={race} reduced={reduced} />}
+        {/* Replay: a ghost of an earlier swing */}
+        <motion.img
+          src={tile}
+          alt=""
+          draggable={false}
+          style={{ position: "absolute", left: CX - PUCK / 2, top: -PUCK / 2, y: ghostY, opacity: ghostO, width: PUCK, height: PUCK, borderRadius: 18, pointerEvents: "none" }}
+        />
+        <AnimatePresence>
+          {replay && phase === "attract" && (
+            <motion.div
+              key={replay.caption}
+              initial={{ opacity: 0, x: reduced ? 0 : 20 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0 }}
+              transition={{ type: "spring", stiffness: 90, damping: 18, delay: reduced ? 0 : 0.5 }}
+              style={{ position: "absolute", left: 1150, top: Math.min(Math.max(stepY(replay.steps) - 50, 400), 800), width: 460 }}
+            >
+              <div style={{ fontSize: 18, fontWeight: 600, letterSpacing: 4, textTransform: "uppercase", color: ST.dim }}>Replay</div>
+              <div style={{ fontSize: 40, fontWeight: 800, lineHeight: 1.08, letterSpacing: -0.5, marginTop: 10 }}>{replay.caption}</div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {phase === "attract" && <AttractPanel best={best} fastest={fastest} race={race} reduced={reduced} />}
 
         {showName && (
           <div style={{ position: "absolute", left: 90, top: 400, width: 600 }}>
@@ -275,8 +454,9 @@ const StrikerDisplay = () => {
           )}
         </AnimatePresence>
 
-        <AnimatePresence>{phase === "result" && player && <ResultTag key="tag" player={player} reduced={reduced} />}</AnimatePresence>
+        <AnimatePresence>{phase === "result" && player && <ResultTag key="tag" player={player} reaction={reaction} reduced={reduced} />}</AnimatePresence>
         {!reduced && <WoolConfetti burst={burst} />}
+      </motion.div>
       </motion.div>
 
       {/* Name, then the countdown */}
@@ -311,6 +491,21 @@ const StrikerDisplay = () => {
                 </motion.div>
               )
             )}
+            <AnimatePresence>
+              {falseStart > 0 && (
+                <motion.div
+                  key={falseStart}
+                  role="status"
+                  initial={reduced ? { opacity: 0 } : { opacity: 0, scale: 1.4 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  exit={{ opacity: 0 }}
+                  transition={{ type: "spring", stiffness: 380, damping: 20 }}
+                  style={{ position: "absolute", left: 0, right: 0, bottom: 90, textAlign: "center", fontSize: 96, fontWeight: 900, letterSpacing: -2, lineHeight: 1 }}
+                >
+                  False start.
+                </motion.div>
+              )}
+            </AnimatePresence>
           </motion.div>
         )}
       </AnimatePresence>
@@ -337,7 +532,7 @@ const StrikerDisplay = () => {
             <div style={{ textAlign: "right", fontSize: 17, color: ST.dim, lineHeight: 1.3 }}>
               <div>Control</div>
               <div style={{ fontSize: 24, fontWeight: 800, color: ST.cream, letterSpacing: 3 }}>{room}</div>
-              {muted && <div>Sound off</div>}
+              {muted ? <div>Sound off</div> : voiceOff && <div>Voice off</div>}
             </div>
             <div style={{ background: ST.cream, padding: 7, borderRadius: 5, lineHeight: 0 }}>
               <QRCodeSVG value={`${window.location.origin}/admin/striker/control?room=${room}`} size={92} fgColor={ST.ink} bgColor={ST.cream} />

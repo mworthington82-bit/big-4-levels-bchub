@@ -1,13 +1,14 @@
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { scoreToBeat } from "@/lib/striker/copy";
+import { formatReaction, type Fastest } from "@/lib/striker/highlights";
 import type { DeptScore } from "@/lib/striker/lookup";
 import { ST } from "@/lib/striker/theme";
 
 const label = { fontSize: 18, fontWeight: 600, letterSpacing: 4, textTransform: "uppercase" as const, color: ST.dim };
 
 /** Idle side panel: the score to beat and the department race take turns. */
-const AttractPanel = ({ best, race, reduced }: { best: { firstName: string; steps: number } | null; race: DeptScore[]; reduced: boolean }) => {
+const AttractPanel = ({ best, fastest, race, reduced }: { best: { firstName: string; steps: number } | null; fastest: Fastest[]; race: DeptScore[]; reduced: boolean }) => {
   const [view, setView] = useState(0);
   const views = race.length ? 2 : 1;
   useEffect(() => {
@@ -19,7 +20,7 @@ const AttractPanel = ({ best, race, reduced }: { best: { firstName: string; step
   const showRace = views === 2 && view === 1;
 
   return (
-    <div style={{ position: "absolute", left: 90, top: 400, width: 470 }}>
+    <div style={{ position: "absolute", left: 90, top: fastest.length ? 360 : 400, width: 470 }}>
       <AnimatePresence mode="wait">
         <motion.div
           key={showRace ? "race" : "score"}
@@ -49,8 +50,21 @@ const AttractPanel = ({ best, race, reduced }: { best: { firstName: string; step
           ) : (
             <>
               <div style={label}>Score to beat</div>
-              <div style={{ fontSize: 76, fontWeight: 900, lineHeight: 0.98, letterSpacing: -2, marginTop: 22 }}>{s.headline}</div>
-              <div style={{ fontSize: 40, fontWeight: 800, color: ST.orange, marginTop: 22 }}>{s.detail}</div>
+              <div style={{ fontSize: fastest.length ? 62 : 76, fontWeight: 900, lineHeight: 0.98, letterSpacing: -2, marginTop: 22 }}>{s.headline}</div>
+              <div style={{ fontSize: 40, fontWeight: 800, color: ST.orange, marginTop: fastest.length ? 14 : 22 }}>{s.detail}</div>
+              {fastest.length > 0 && (
+                <>
+                  <div style={{ ...label, marginTop: 44 }}>Fastest hand today</div>
+                  <div style={{ marginTop: 16, display: "grid", gap: 10 }}>
+                    {fastest.map((f, i) => (
+                      <div key={`${f.firstName}-${f.ms}`} style={{ display: "flex", justifyContent: "space-between", gap: 16, alignItems: "baseline", fontSize: i === 0 ? 38 : 28, fontWeight: i === 0 ? 900 : 600 }}>
+                        <div style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{f.firstName}</div>
+                        <div style={{ color: i === 0 ? ST.orange : ST.cream, fontWeight: 800 }}>{formatReaction(f.ms)}</div>
+                      </div>
+                    ))}
+                  </div>
+                </>
+              )}
             </>
           )}
         </motion.div>

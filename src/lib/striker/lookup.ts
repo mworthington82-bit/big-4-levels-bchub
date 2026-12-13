@@ -4,6 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { isDoneCompletion } from "@/lib/moduleDone";
 import { deriveEffectiveLevel } from "@/lib/progression";
 import type { Player } from "./channel";
+import { bestScore, buildHighlights, topFastest, type Fastest, type Highlight, type SwingRow } from "./highlights";
 import { strikerProgress } from "./progress";
 
 export type StaffRow = Record<string, any>;
@@ -81,9 +82,10 @@ export const preparePlayer = async (row: StaffRow): Promise<Player> => {
   return { firstName, ...progress, plus, swingId: logged?.id ?? null };
 };
 
-export const markSwung = async (id: string | null) => {
+/** Records that the button was hit, and how quickly (null when it was too early to time). */
+export const markSwung = async (id: string | null, reactionMs: number | null = null) => {
   if (!id) return;
-  await db.from("striker_swings").update({ swung_at: new Date().toISOString() }).eq("id", id);
+  await db.from("striker_swings").update({ swung_at: new Date().toISOString(), reaction_ms: reactionMs }).eq("id", id);
 };
 
 /** Exactly one match on the username (the part before @), or a full email. */
@@ -94,18 +96,21 @@ export const findByUsername = async (raw: string): Promise<StaffRow | null> => {
   return data?.length === 1 ? data[0] : null;
 };
 
-export const loadBestToday = async (resetAt: string | null): Promise<{ firstName: string; steps: number } | null> => {
+export interface Today { best: { firstName: string; steps: number } | null; fastest: Fastest[]; highlights: Highlight[] }
+
+/** Today's swings since the last reset, boiled down to first names for the big screen. */
+export const loadToday = async (resetAt: string | null): Promise<Today> => {
   const start = todayStart();
   const since = resetAt && resetAt > start ? resetAt : start;
-  const { data } = await db
+  const { data, error } = await db
     .from("striker_swings")
-    .select("first_name,steps,swung_at")
+    .select("first_name,steps,swung_at,reaction_ms,staff_email")
     .gte("swung_at", since)
-    .order("steps", { ascending: false })
     .order("swung_at", { ascending: true })
-    .limit(1);
-  const r = data?.[0];
-  return r ? { firstName: r.first_name, steps: r.steps } : null;
+    .limit(1000);
+  if (error) throw error;
+  const rows = (data ?? []) as SwingRow[];
+  return { best: bestScore(rows), fastest: topFastest(rows), highlights: buildHighlights(rows) };
 };
 
 export interface DeptScore { department: string; avg: number }

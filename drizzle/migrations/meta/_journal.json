@@ -127,6 +127,13 @@
       "when": 1797178558902,
       "tag": "0017_leader_photos_owner_read",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1797179406618,
+      "tag": "0018_striker_swings_reaction_ms",
+      "breakpoints": true
     }
   ]
 }

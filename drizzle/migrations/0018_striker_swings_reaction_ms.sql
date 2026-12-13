@@ -1,0 +1,1 @@
+ALTER TABLE public.striker_swings ADD COLUMN IF NOT EXISTS reaction_ms integer;

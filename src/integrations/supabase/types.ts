@@ -1396,6 +1396,7 @@ export type Database = {
           first_name: string
           id: string
           level: string
+          reaction_ms: number | null
           sent_at: string
           staff_email: string
           steps: number
@@ -1406,6 +1407,7 @@ export type Database = {
           first_name: string
           id?: string
           level: string
+          reaction_ms?: number | null
           sent_at?: string
           staff_email: string
           steps: number
@@ -1415,6 +1417,7 @@ export type Database = {
           first_name?: string
           id?: string
           level?: string
+          reaction_ms?: number | null
           sent_at?: string
           staff_email?: string
           steps?: number

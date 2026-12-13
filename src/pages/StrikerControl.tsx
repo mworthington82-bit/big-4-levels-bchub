@@ -28,7 +28,7 @@ const StrikerControl = () => {
   const [q, setQ] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
   const [note, setNote] = useState("");
-  const [display, setDisplay] = useState<{ phase: Phase; muted: boolean; name: string | null } | null>(null);
+  const [display, setDisplay] = useState<{ phase: Phase; muted: boolean; voiceOff: boolean; name: string | null } | null>(null);
   const lastSeen = useRef(0);
   const [online, setOnline] = useState(false);
 
@@ -41,7 +41,7 @@ const StrikerControl = () => {
     if (m.t === "state") {
       lastSeen.current = Date.now();
       setOnline(true);
-      setDisplay({ phase: m.phase, muted: m.muted, name: m.name });
+      setDisplay({ phase: m.phase, muted: m.muted, voiceOff: !!m.voiceOff, name: m.name });
     }
   });
 
@@ -83,6 +83,7 @@ const StrikerControl = () => {
   };
 
   const muted = display?.muted ?? false;
+  const voiceOff = display?.voiceOff ?? false;
 
   return (
     <div style={{ minHeight: "100vh", background: ST.ground, color: ST.cream, fontFamily: ST.font }}>
@@ -159,13 +160,16 @@ const StrikerControl = () => {
           <button type="button" style={btn()} onClick={() => { send({ t: "mute", muted: !muted }); setDisplay((d) => (d ? { ...d, muted: !muted } : d)); }}>
             {muted ? "Sound on" : "Mute"}
           </button>
-          <button type="button" style={btn()} onClick={() => send({ t: "attract" })}>Attract mode</button>
+          <button type="button" style={btn()} onClick={() => { send({ t: "voice", off: !voiceOff }); setDisplay((d) => (d ? { ...d, voiceOff: !voiceOff } : d)); }}>
+            {voiceOff ? "Voice on" : "Voice off"}
+          </button>
+          <button type="button" style={{ ...btn(), gridColumn: "1 / -1" }} onClick={() => send({ t: "attract" })}>Attract mode</button>
           <button
             type="button"
             style={{ ...btn(), gridColumn: "1 / -1" }}
-            onClick={() => { if (window.confirm("Clear today's score to beat?")) { send({ t: "reset" }); setNote("Score to beat cleared."); } }}
+            onClick={() => { if (window.confirm("Clear today's score to beat and fastest hand?")) { send({ t: "reset" }); setNote("Score to beat and fastest hand cleared."); } }}
           >
-            Reset score to beat
+            Reset score to beat and fastest hand
           </button>
         </div>
       </div>

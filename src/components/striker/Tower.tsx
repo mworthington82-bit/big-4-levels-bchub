@@ -14,7 +14,7 @@ const STEP_PX = (Y_BASE - Y_TOP) / STEPS;
 export const stepY = (s: number) => Y_BASE - s * STEP_PX;
 export const yToStep = (y: number) => (Y_BASE - y) / STEP_PX;
 
-const PUCK = 76;
+export const PUCK = 76;
 const HB = { left: 580, top: 6, w: 760, h: 321 };
 
 const Bulb = ({ x, y, size, on }: { x: number; y: number; size: number; on: boolean }) => (

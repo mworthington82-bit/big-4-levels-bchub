@@ -1,5 +1,14 @@
 // Synthesised effects for the Strength Test. Low and woody rather than bleepy:
 // everything sits on sine/triangle bodies with filtered noise for the knock.
+import vAttract from "@/assets/striker/voice-attract.asset.json";
+import vSendup from "@/assets/striker/voice-sendup.asset.json";
+import vOoh from "@/assets/striker/voice-ooh.asset.json";
+import vLow from "@/assets/striker/voice-low.asset.json";
+import vMid from "@/assets/striker/voice-mid.asset.json";
+import vClose from "@/assets/striker/voice-close.asset.json";
+import vLeader from "@/assets/striker/voice-leader.asset.json";
+import vFastest from "@/assets/striker/voice-fastest.asset.json";
+
 let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
 let muted = false;
@@ -27,11 +36,16 @@ const ensure = (): AudioContext | null => {
 export const unlock = () => {
   const c = ensure();
   if (c && c.state === "suspended") void c.resume();
+  loadVoices();
 };
 
 export const setMuted = (m: boolean) => {
   muted = m;
   if (ctx && master) master.gain.setTargetAtTime(m ? 0 : 0.95, ctx.currentTime, 0.02);
+  if (m) {
+    stopDrumroll();
+    try { voiceSrc?.stop(); } catch { /* already ended */ }
+  }
 };
 
 interface ToneOpts { type?: OscillatorType; f0: number; f1?: number; at?: number; dur: number; gain: number; attack?: number }
@@ -153,3 +167,141 @@ export const go = () => {
     noise({ at, dur: 0.04, gain: 0.35, type: "bandpass", f0: 2200, q: 1 });
   }
 };
+
+/** False start: a short, low buzz. */
+export const buzz = () => {
+  tone({ type: "sawtooth", f0: 118, f1: 92, dur: 0.28, gain: 0.26, attack: 0.01 });
+  tone({ f0: 59, dur: 0.28, gain: 0.4, attack: 0.01 });
+};
+
+/** New fastest hand: two bright, quick notes. */
+export const ping = () => {
+  tone({ f0: 1175, dur: 0.5, gain: 0.3, attack: 0.002 });
+  tone({ f0: 1568, at: 0.11, dur: 0.8, gain: 0.3, attack: 0.002 });
+  tone({ type: "triangle", f0: 2350, at: 0.11, dur: 0.3, gain: 0.08, attack: 0.002 });
+};
+
+let rollStop: ((hit: boolean) => void) | null = null;
+
+/** A snare roll that tightens and swells until it is stopped. */
+export const drumroll = () => {
+  stopDrumroll();
+  const c = ensure();
+  if (!c || !master || !noiseBuf) return;
+  const t = c.currentTime;
+  const src = c.createBufferSource();
+  src.buffer = noiseBuf;
+  src.loop = true;
+  const bp = c.createBiquadFilter();
+  bp.type = "bandpass";
+  bp.frequency.value = 1500;
+  bp.Q.value = 0.6;
+  const body = c.createOscillator();
+  body.type = "triangle";
+  body.frequency.value = 172;
+  const bodyG = c.createGain();
+  bodyG.gain.value = 0.45;
+  // The strokes: a fast pulse opening and closing the sound.
+  const strokes = c.createGain();
+  strokes.gain.value = 0.5;
+  const lfo = c.createOscillator();
+  lfo.type = "square";
+  lfo.frequency.setValueAtTime(15, t);
+  lfo.frequency.linearRampToValueAtTime(27, t + 2.2);
+  const lfoG = c.createGain();
+  lfoG.gain.value = 0.5;
+  const smooth = c.createBiquadFilter();
+  smooth.type = "lowpass";
+  smooth.frequency.value = 90;
+  const out = c.createGain();
+  out.gain.setValueAtTime(0.0001, t);
+  out.gain.exponentialRampToValueAtTime(0.1, t + 0.12);
+  out.gain.exponentialRampToValueAtTime(0.5, t + 2.2);
+  lfo.connect(lfoG);
+  lfoG.connect(smooth);
+  smooth.connect(strokes.gain);
+  src.connect(bp);
+  bp.connect(strokes);
+  body.connect(bodyG);
+  bodyG.connect(strokes);
+  strokes.connect(out);
+  out.connect(master);
+  src.start(t, Math.random());
+  body.start(t);
+  lfo.start(t);
+  let done = false;
+  const stop = (hit: boolean) => {
+    if (done) return;
+    done = true;
+    const n = c.currentTime;
+    out.gain.cancelScheduledValues(n);
+    out.gain.setTargetAtTime(0.0001, n, 0.02);
+    for (const node of [src, body, lfo]) node.stop(n + 0.2);
+    if (hit) {
+      noise({ dur: 0.16, gain: 0.6, type: "bandpass", f0: 1700, q: 0.7 });
+      tone({ f0: 190, f1: 120, dur: 0.16, gain: 0.6 });
+    }
+  };
+  rollStop = stop;
+  window.setTimeout(() => stop(false), 7000);
+};
+
+export const stopDrumroll = (hit = false) => {
+  rollStop?.(hit);
+  rollStop = null;
+};
+
+// The announcer: recorded clips, played under the effects through the same master.
+const VOICE_URLS = {
+  attract: vAttract.url, sendup: vSendup.url, ooh: vOoh.url, low: vLow.url,
+  mid: vMid.url, close: vClose.url, leader: vLeader.url, fastest: vFastest.url,
+};
+export type VoiceLine = keyof typeof VOICE_URLS;
+const VOICE_LEVEL = 0.8;
+const voiceBufs: Partial<Record<VoiceLine, AudioBuffer>> = {};
+let voicesRequested = false;
+let voiceOff = false;
+let voiceSrc: AudioBufferSourceNode | null = null;
+
+const loadVoices = () => {
+  const c = ensure();
+  if (!c || voicesRequested) return;
+  voicesRequested = true;
+  for (const [k, url] of Object.entries(VOICE_URLS) as [VoiceLine, string][]) {
+    fetch(url)
+      .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error("voice"))))
+      .then((b) => c.decodeAudioData(b))
+      .then((buf) => { voiceBufs[k] = buf; })
+      .catch(() => {});
+  }
+};
+
+const stopVoice = () => {
+  try { voiceSrc?.stop(); } catch { /* already ended */ }
+  voiceSrc = null;
+};
+
+export const setVoiceOff = (off: boolean) => {
+  voiceOff = off;
+  if (off) stopVoice();
+};
+
+/** Says one line. Resolves true when it was heard to the end, false if it could not play. */
+export const say = (line: VoiceLine): Promise<boolean> =>
+  new Promise((resolve) => {
+    const buf = voiceBufs[line];
+    if (voiceOff || muted || !ctx || !master || ctx.state !== "running" || !buf) return resolve(false);
+    stopVoice();
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    const g = ctx.createGain();
+    g.gain.value = VOICE_LEVEL;
+    src.connect(g);
+    g.connect(master);
+    src.onended = () => {
+      if (voiceSrc === src) voiceSrc = null;
+      resolve(true);
+    };
+    voiceSrc = src;
+    src.start();
+  });

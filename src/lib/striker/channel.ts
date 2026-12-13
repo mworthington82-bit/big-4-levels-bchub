@@ -19,9 +19,10 @@ export type StrikerMsg =
   | { t: "send"; player: Player }
   | { t: "reset" }
   | { t: "mute"; muted: boolean }
+  | { t: "voice"; off: boolean }
   | { t: "attract" }
   | { t: "hello" }
-  | { t: "state"; phase: Phase; muted: boolean; name: string | null };
+  | { t: "state"; phase: Phase; muted: boolean; voiceOff: boolean; name: string | null };
 
 const CODE_CHARS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 export const newRoomCode = () =>
