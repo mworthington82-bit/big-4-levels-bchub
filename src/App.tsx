@@ -32,6 +32,8 @@ import NotFound from "./pages/NotFound";
 import Privacy from "./pages/Privacy";
 import RequireAuth from "./components/RequireAuth";
 import RequireAdmin from "./components/RequireAdmin";
+import StrikerDisplay from "./pages/StrikerDisplay";
+import StrikerControl from "./pages/StrikerControl";
 import CookieBanner from "./components/CookieBanner";
 
 const queryClient = new QueryClient();
@@ -52,6 +54,8 @@ const App = () => (
           <Route path="/post-login" element={<Navigate to="/" replace />} />
           <Route path="/not-yet" element={<RequireAuth><NotYet /></RequireAuth>} />
           <Route path="/admin" element={<RequireAdmin><Admin /></RequireAdmin>} />
+          <Route path="/admin/striker" element={<RequireAdmin><StrikerDisplay /></RequireAdmin>} />
+          <Route path="/admin/striker/control" element={<RequireAdmin><StrikerControl /></RequireAdmin>} />
 
           {/* Legacy — primary experience */}
           <Route path="/self-assessment" element={<RequireAuth><AppShell><SelfAssessment /></AppShell></RequireAuth>} />

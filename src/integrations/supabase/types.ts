@@ -1391,6 +1391,37 @@ export type Database = {
         }
         Relationships: []
       }
+      striker_swings: {
+        Row: {
+          first_name: string
+          id: string
+          level: string
+          sent_at: string
+          staff_email: string
+          steps: number
+          swung_at: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          first_name: string
+          id?: string
+          level: string
+          sent_at?: string
+          staff_email: string
+          steps: number
+          swung_at?: string | null
+        }
+        Update: {
+          first_name?: string
+          id?: string
+          level?: string
+          sent_at?: string
+          staff_email?: string
+          steps?: number
+          swung_at?: string | null
+        }
+        Relationships: []
+      }
       tag_claims: {
         Row: {
           awarded_on: string

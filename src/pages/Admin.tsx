@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import AppShell from "@/components/AppShell";
 import UploadZone from "@/components/admin/UploadZone";
 import ProcessingStatus, { Step } from "@/components/admin/ProcessingStatus";
@@ -245,6 +246,11 @@ const Admin = () => {
         <header>
           <h1 className="text-3xl font-bold text-b4-strong">Admin</h1>
           <p className="text-muted-foreground mt-1">Big 4 admin for the LDI team.</p>
+          <p className="text-sm mt-2">
+            <Link to="/admin/striker" className="underline text-b4-strong">Strength Test display</Link>
+            <span className="text-muted-foreground"> · </span>
+            <Link to="/admin/striker/control" className="underline text-b4-strong">control</Link>
+          </p>
         </header>
         <AdminTabs tabs={tabs} />
       </div>
