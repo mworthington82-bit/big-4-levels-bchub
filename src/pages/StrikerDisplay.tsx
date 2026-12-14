@@ -528,14 +528,15 @@ const StrikerDisplay = () => {
             />
             {typedError && <span style={{ fontSize: 17, color: ST.dim }}>{typedError}</span>}
           </div>
-          <div style={{ position: "absolute", right: 70, bottom: 44, display: "flex", alignItems: "center", gap: 16 }}>
-            <div style={{ textAlign: "right", fontSize: 17, color: ST.dim, lineHeight: 1.3 }}>
-              <div>Control</div>
-              <div style={{ fontSize: 24, fontWeight: 800, color: ST.cream, letterSpacing: 3 }}>{room}</div>
+          <div style={{ position: "absolute", right: 70, bottom: 100, display: "flex", alignItems: "center", gap: 24 }}>
+            <div style={{ textAlign: "right", fontSize: 22, color: ST.dim, lineHeight: 1.4 }}>
+              <div style={{ color: ST.cream, fontWeight: 800 }}>Scan for control</div>
+              <div>Or enter this pairing code</div>
+              <div style={{ fontSize: 42, fontWeight: 800, color: ST.cream, letterSpacing: 5 }}>{room}</div>
               {muted ? <div>Sound off</div> : voiceOff && <div>Voice off</div>}
             </div>
-            <div style={{ background: ST.cream, padding: 7, borderRadius: 5, lineHeight: 0 }}>
-              <QRCodeSVG value={`${window.location.origin}/admin/striker/control?room=${room}`} size={92} fgColor={ST.ink} bgColor={ST.cream} />
+            <div style={{ background: "#FFFFFF", padding: 8, borderRadius: 5, lineHeight: 0 }}>
+              <QRCodeSVG aria-label="Scan to open Strength Test control" value={`${window.location.origin}/admin/striker/control?room=${room}`} size={240} marginSize={4} level="M" fgColor="#000000" bgColor="#FFFFFF" />
             </div>
           </div>
         </>

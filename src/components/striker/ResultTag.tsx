@@ -63,8 +63,8 @@ const ResultTag = ({ player, reaction, reduced }: { player: Player; reaction: Re
         {resultLine(player)}
       </div>
       <div style={{ marginTop: "auto", display: "flex", alignItems: "center", gap: 18 }}>
-        <div style={{ background: ST.cream, padding: 10, borderRadius: 6, lineHeight: 0 }}>
-          <QRCodeSVG value="https://bradfordbig4.online" size={128} fgColor={ST.ink} bgColor={ST.cream} level="M" />
+        <div style={{ background: "#FFFFFF", padding: 8, borderRadius: 6, lineHeight: 0 }}>
+          <QRCodeSVG aria-label="Scan to open the Big 4 platform" value="https://bradfordbig4.online" size={160} marginSize={4} fgColor="#000000" bgColor="#FFFFFF" level="M" />
         </div>
         <div style={{ fontSize: 23, lineHeight: 1.2 }}>
           <div style={{ fontWeight: 800 }}>{player.level === "Leader" ? "Open the platform" : "Five-minute knowledge check"}</div>
