@@ -4,6 +4,7 @@
 
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { isPresenterEmail, useDemoModeState } from "@/lib/demoMode";
 
 export const DEMO_EMAILS: readonly string[] = [
   "g.hopkinson@bradfordcollege.ac.uk",
@@ -37,14 +38,18 @@ export const isDemoEmail = (email?: string | null): boolean => {
 /** Reactively reports whether the current authenticated user is a demo account. */
 export const useIsDemoUser = (): boolean => {
   const [isDemo, setIsDemo] = useState(false);
+  const [currentEmail, setCurrentEmail] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
     supabase.auth.getSession().then(({ data }) => {
-      if (!cancelled) setIsDemo(isDemoEmail(data.session?.user.email));
+      if (cancelled) return;
+      setIsDemo(isDemoEmail(data.session?.user.email));
+      setCurrentEmail(data.session?.user.email ?? null);
     });
     const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
       setIsDemo(isDemoEmail(session?.user.email));
+      setCurrentEmail(session?.user.email ?? null);
     });
     return () => {
       cancelled = true;
@@ -52,5 +57,8 @@ export const useIsDemoUser = (): boolean => {
     };
   }, []);
 
-  return isDemo;
+  // While a presenter has sample-learner demo mode on, behave like a normal
+  // learner (gates, prerequisites and welcome modal all apply) so the demo is real.
+  const demoModeOn = useDemoModeState().on;
+  return isDemo && !(demoModeOn && isPresenterEmail(currentEmail));
 };

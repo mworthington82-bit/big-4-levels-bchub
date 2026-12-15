@@ -34,6 +34,7 @@ import RequireAuth from "./components/RequireAuth";
 import RequireAdmin from "./components/RequireAdmin";
 import FloatingPlannerButton from "./components/FloatingPlannerButton";
 import CookieBanner from "./components/CookieBanner";
+import DemoModeBar from "./components/DemoModeBar";
 
 const queryClient = new QueryClient();
 
@@ -44,6 +45,7 @@ const App = () => (
       <Sonner />
       <BrowserRouter>
         <WeaveTransitionProvider>
+        <DemoModeBar />
         <FloatingPlannerButton />
         <CookieBanner />
         <Routes>
