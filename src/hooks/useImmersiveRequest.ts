@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { isDemoModeActive, useDemoSample } from "@/lib/demoMode";
 
 interface State {
   loading: boolean;
@@ -66,8 +67,16 @@ export const useImmersiveRequest = () => {
     };
   }, []);
 
+  // Presenter demo mode: sample eligibility; the request button only changes local state.
+  const sample = useDemoSample(state.email);
+  const [demoRequested, setDemoRequested] = useState(false);
+
   const submit = useCallback(async (): Promise<{ ok: boolean; message?: string }> => {
     if (!state.email) return { ok: false, message: "Please sign in first." };
+    if (isDemoModeActive()) {
+      setDemoRequested(true);
+      return { ok: true };
+    }
     setSubmitting(true);
     const { data: prof } = await supabase
       .from("staff_profiles")
@@ -87,6 +96,20 @@ export const useImmersiveRequest = () => {
     setState((s) => ({ ...s, requested: true }));
     return { ok: true };
   }, [state.email]);
+
+  if (sample) {
+    const p: any = sample.profile;
+    const assigned = (p.assigned_level || "").toLowerCase();
+    const atPractitioner = p.practitioner_unlocked || p.leader_unlocked || assigned === "practitioner" || assigned === "leader";
+    return {
+      ...state,
+      loading: false,
+      eligible: atPractitioner && !sample.immersiveDone,
+      requested: demoRequested,
+      submitting: false,
+      submit,
+    };
+  }
 
   return { ...state, submitting, submit };
 };

@@ -13,6 +13,7 @@ import AppShell from "@/components/AppShell";
 import PageError from "@/components/PageError";
 import { usePageTitle } from "@/lib/usePageTitle";
 import { supabase } from "@/integrations/supabase/client";
+import { isDemoModeActive } from "@/lib/demoMode";
 import ModuleQuiz, { QuizQuestion } from "@/components/module/ModuleQuiz";
 import Big4SignOff from "@/components/module/Big4SignOff";
 import { isBig4Module } from "@/data/big4Checks";
@@ -302,6 +303,7 @@ const Module = () => {
 
   const writeCompletion = async () => {
     if (!email || !moduleId) return;
+    if (isDemoModeActive()) return; // demo mode: never touch the real record
     await supabase
       .from("module_completions")
       .upsert(

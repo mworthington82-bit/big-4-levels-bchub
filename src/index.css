@@ -251,7 +251,7 @@ html {
    need about 98rem in one row. Narrower than that, the nav takes its own centred
    row under the brand so nothing is pushed off the side of the screen. The
    query is in rem, so it follows the fluid root and the accessibility size. */
-.b4-header { container: b4-header / inline-size; }
+.b4-header { container: b4-header / inline-size; top: var(--demo-bar-h, 0px); }
 .b4-header__bar { display: flex; flex-wrap: wrap; align-items: center; column-gap: 1rem; row-gap: 0.25rem; }
 .b4-header__end { margin-left: auto; }
 .b4-header__nav { order: 3; flex-basis: 100%; justify-content: center; }

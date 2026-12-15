@@ -8,6 +8,7 @@ import { supabase } from "@/integrations/supabase/client";
 import BookingsRoadmap from "@/components/BookingsRoadmap";
 import ImmersiveRequestButton from "@/components/ImmersiveRequestButton";
 import { useImmersiveRequest } from "@/hooks/useImmersiveRequest";
+import { useDemoSample } from "@/lib/demoMode";
 
 type Tool = "teams" | "forms" | "canva" | "edpuzzle" | "copilot" | "inclusion" | "immersive";
 type Level = "explorer" | "practitioner" | "leader";
@@ -53,8 +54,13 @@ const evidencedField = (tool: Tool, level: Level): string | null => {
 const Bookings = () => {
   const navigate = useNavigate();
   const [bookings, setBookings] = useState<Booking[]>([]);
-  const [profile, setProfile] = useState<any | null>(null);
-  const [immersiveDone, setImmersiveDone] = useState(false);
+  const [realProfile, setProfile] = useState<any | null>(null);
+  const [realImmersiveDone, setImmersiveDone] = useState(false);
+  const [userEmail, setUserEmail] = useState<string | null>(null);
+  // Presenter demo mode: show sample progress instead of the real record.
+  const demoSample = useDemoSample(userEmail, realProfile);
+  const profile = demoSample ? demoSample.profile : realProfile;
+  const immersiveDone = demoSample ? demoSample.immersiveDone : realImmersiveDone;
   const [loading, setLoading] = useState(true);
   const immersive = useImmersiveRequest();
 
@@ -64,6 +70,7 @@ const Bookings = () => {
     (async () => {
       const { data: sess } = await supabase.auth.getSession();
       const email = sess.session?.user?.email?.toLowerCase();
+      setUserEmail(email ?? null);
       const [{ data: bks }, prof, comp] = await Promise.all([
         supabase.from("training_bookings" as any).select("*").order("created_at", { ascending: false }),
         email

@@ -1,4 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
+import { isDemoModeActive } from "@/lib/demoMode";
 
 /**
  * "I attended training": the learner tells LDI they came to a session for a
@@ -10,6 +11,7 @@ import { supabase } from "@/integrations/supabase/client";
 export type ClaimResult = "sent" | "not_enabled" | "error";
 
 export const claimAttendance = async (partIds: string[]): Promise<ClaimResult> => {
+  if (isDemoModeActive()) return "sent"; // demo mode: never touch the real record
   const { data: sess } = await supabase.auth.getSession();
   const email = sess.session?.user?.email?.toLowerCase();
   if (!email) return "error";

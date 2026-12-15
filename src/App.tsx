@@ -35,6 +35,7 @@ import RequireAdmin from "./components/RequireAdmin";
 import StrikerDisplay from "./pages/StrikerDisplay";
 import StrikerControl from "./pages/StrikerControl";
 import CookieBanner from "./components/CookieBanner";
+import DemoModeBar from "./components/DemoModeBar";
 
 const queryClient = new QueryClient();
 
@@ -45,6 +46,7 @@ const App = () => (
       <Sonner />
       <BrowserRouter>
         <WeaveTransitionProvider>
+        <DemoModeBar />
         <CookieBanner />
         <Routes>
           {/* Entry — public landing with sign-in */}

@@ -2,7 +2,7 @@ import { isDoneCompletion } from "@/lib/moduleDone";
 import { nameFromSignIn } from "@/lib/signInName";
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { isDemoEmail } from "@/lib/demoAccess";
+import { useDemoOverlay } from "@/lib/demoMode";
 
 export interface StaffProfile {
   email: string;
@@ -167,5 +167,6 @@ export const useStaffProfile = () => {
     };
   }, [reloadKey]);
 
-  return { ...state, refresh };
+  // Presenter demo mode swaps in sample progress (UI only; nothing is written).
+  return useDemoOverlay({ ...state, refresh });
 };

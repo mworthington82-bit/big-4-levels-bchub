@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { IconSend, IconCheck } from "@tabler/icons-react";
 import { supabase } from "@/integrations/supabase/client";
+import { isDemoModeActive } from "@/lib/demoMode";
 import { WeavingLoader } from "@/components/threadworks";
 import SaveToDiskDialog, { Hourglass, atLeast, type SavePhase } from "@/components/SaveToDisk";
 
@@ -53,6 +54,7 @@ const SubmitForReview = ({ tool, level }: { tool: string; level: string }) => {
   // Insert only the parts that have no row yet; never touch existing ones.
   const save = async (): Promise<boolean> => {
     if (!email) return false;
+    if (isDemoModeActive()) return true; // demo mode: never touch the real record
     const { data: existing } = await supabase
       .from("module_completions")
       .select("module_id")
