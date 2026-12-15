@@ -63,16 +63,22 @@ export const DEMO_SCENARIOS: Record<DemoScenarioId, DemoScenario> = {
 
 // ── tiny external store (localStorage-backed so a refresh keeps the mode) ──
 const KEY = "b4_demo_mode";
-type Stored = { on: boolean; scenario: DemoScenarioId };
+type Stored = { on: boolean; scenario: DemoScenarioId; immersiveRequested: boolean };
+const DEFAULT_SCENARIO: DemoScenarioId = "halfway";
+const FRESH: Stored = { on: false, scenario: DEFAULT_SCENARIO, immersiveRequested: false };
 const read = (): Stored => {
   try {
     const raw = localStorage.getItem(KEY);
     if (raw) {
       const v = JSON.parse(raw);
-      return { on: v.on === true, scenario: v.scenario in DEMO_SCENARIOS ? v.scenario : "halfway" };
+      return {
+        on: v.on === true,
+        scenario: v.scenario in DEMO_SCENARIOS ? v.scenario : DEFAULT_SCENARIO,
+        immersiveRequested: v.immersiveRequested === true,
+      };
     }
   } catch { /* ignore */ }
-  return { on: false, scenario: "halfway" };
+  return { ...FRESH };
 };
 
 let current: Stored = read();
@@ -85,8 +91,18 @@ const set = (next: Stored) => {
 const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l); }; };
 const snapshot = () => current;
 
-export const setDemoMode = (on: boolean) => set({ ...current, on });
-export const setDemoScenario = (scenario: DemoScenarioId) => set({ ...current, scenario, on: true });
+/**
+ * Turning demo mode on starts from a clean sample. Turning it off wipes every
+ * piece of demo state (scenario back to the default, sample "requested" flags
+ * cleared), so each demo begins from the same starting point.
+ */
+export const setDemoMode = (on: boolean) =>
+  set(on ? { ...FRESH, on: true } : { ...FRESH });
+/** Switching scenario also clears sample actions taken in the previous one. */
+export const setDemoScenario = (scenario: DemoScenarioId) =>
+  set({ ...FRESH, scenario, on: true });
+/** Sample "I've asked for the Immersive Room" — on-screen only, reset on exit. */
+export const setDemoImmersiveRequested = () => set({ ...current, immersiveRequested: true });
 export const useDemoModeState = (): Stored => useSyncExternalStore(subscribe, snapshot, snapshot);
 
 /** Non-hook check for write guards. Only true if a presenter has turned it on. */
@@ -147,16 +163,16 @@ export const buildDemoProfile = (sc: DemoScenario, email: string, base?: any) =>
  * presenter has demo mode on. `base` supplies the real name/department.
  */
 export const useDemoSample = (email: string | null, base?: any) => {
-  const { on, scenario } = useDemoModeState();
+  const { on, scenario, immersiveRequested } = useDemoModeState();
   return useMemo(() => {
     if (!on || !isPresenterEmail(email)) return null;
     const sc = DEMO_SCENARIOS[scenario];
     return {
       profile: buildDemoProfile(sc, email!, base),
       immersiveDone: sc.completed.includes("immersive_practitioner"),
-      immersiveRequested: false,
+      immersiveRequested,
     };
-  }, [on, scenario, email, base]);
+  }, [on, scenario, immersiveRequested, email, base]);
 };
 
 // ── overlay applied by useStaffProfile ──

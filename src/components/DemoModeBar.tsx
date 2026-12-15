@@ -80,7 +80,12 @@ const DemoModeBar = () => {
       </label>
       <button
         type="button"
-        onClick={() => setDemoMode(false)}
+        onClick={() => {
+          // Wipe all demo state, then reload so nothing sample (quiz answers,
+          // on-screen requests, cached data) is left behind in the live view.
+          setDemoMode(false);
+          window.location.reload();
+        }}
         className="inline-flex min-h-9 items-center gap-2 rounded-[4px] bg-black px-4 py-1.5 text-sm font-bold text-white transition hover:bg-black/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-black focus-visible:ring-offset-2"
       >
         <LogOut className="h-4 w-4" aria-hidden="true" />
